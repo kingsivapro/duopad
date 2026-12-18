@@ -22,6 +22,35 @@ No router, no internet, no app store — just scan a QR code.
 
 Works with any game that supports XInput controllers — including split-screen and co-op titles.
 
+## Install from Releases
+
+Grab the latest builds from the [Releases](../../releases/latest) page — no build tools needed.
+There is no installer; both downloads are self-contained files you run directly.
+
+### Windows bridge (`duopad.exe`)
+
+1. Install [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) (one-time). Games only see
+   the virtual Xbox 360 pads when this driver is present; without it DuoPad runs in simulation mode.
+2. Download **`duopad.exe`** from the latest release and put it anywhere you like.
+3. Double-click `duopad.exe` and accept the UAC prompt. The release build requests administrator
+   rights so it can add the Windows Firewall rule for TCP 8080 automatically.
+4. Windows SmartScreen may show a warning because the binary is not code-signed:
+   click **More info → Run anyway**.
+5. The DuoPad dashboard window opens. Put the PC and both phones on the same Wi-Fi / hotspot,
+   scan the QR code with each phone, and tap **Take Player 1** / **Take Player 2**.
+
+### Android app (`duopad-controller.apk`, optional)
+
+Phones do **not** need an app: scanning the QR code opens the web gamepad in any modern browser.
+
+For the native Kotlin controller instead:
+
+1. Download **`duopad-controller.apk`** from the latest release.
+2. On the phone, allow **Install unknown apps** for your file manager or browser.
+3. Open the APK and install it (requires Android 6.0 or newer).
+4. Start `duopad.exe` on the PC first, open **DuoPad Controller**, confirm the PC IP/port
+   (default `192.168.137.1:8080`, shown on the PC dashboard), and pick a seat.
+
 ## Requirements
 
 | Component | Notes |
