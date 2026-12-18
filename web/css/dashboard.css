@@ -1265,7 +1265,7 @@ ul, ol {
   border-radius: 16px;
   background: #04070d;
   box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.35);
-  aspect-ratio: 1400 / 720;
+  aspect-ratio: 2340 / 1080;
 }
 
 .pad-shot {
@@ -1346,22 +1346,22 @@ ul, ol {
 
 .pad-trigger {
   overflow: hidden;
-  border-radius: 24%;
+  border-radius: 28%;
   opacity: 0;
 }
 
 .pad-trigger.lt {
-  left: 2.71%;
-  top: 0.28%;
-  width: 7.43%;
-  height: 9.16%;
+  left: 4.44%;
+  top: 6.76%;
+  width: 9.87%;
+  height: 21.2%;
 }
 
 .pad-trigger.rt {
-  left: 89.86%;
-  top: 0.28%;
-  width: 7.43%;
-  height: 9.16%;
+  left: 85.68%;
+  top: 6.76%;
+  width: 9.87%;
+  height: 21.2%;
 }
 
 .pad-trigger::after {
@@ -1385,61 +1385,61 @@ ul, ol {
 /* bumpers */
 
 .pad-hot.lb {
-  left: 10.71%;
-  top: 3.89%;
-  width: 6.29%;
-  height: 5.55%;
-  border-radius: 7px;
+  left: 14.91%;
+  top: 11.11%;
+  width: 15.26%;
+  height: 17.13%;
+  border-radius: 999px;
 }
 
 .pad-hot.rb {
-  left: 83%;
-  top: 3.89%;
-  width: 6.29%;
-  height: 5.55%;
-  border-radius: 7px;
+  left: 66.58%;
+  top: 7.59%;
+  width: 17.82%;
+  height: 19.26%;
+  border-radius: 999px;
 }
 
 /* d-pad */
 
 .pad-dpad {
   position: absolute;
-  left: 15.61%;
-  top: 52.29%;
-  width: 10.85%;
-  height: 21.11%;
+  left: 27.67%;
+  top: 45.65%;
+  width: 13.65%;
+  height: 36.61%;
 }
 
 .pad-dir {
-  border-radius: 36%;
+  border-radius: 50%;
 }
 
 .pad-dir.up {
-  left: 28%;
-  top: 7%;
-  width: 44%;
-  height: 35%;
+  left: 28.65%;
+  top: 0;
+  width: 42.7%;
+  height: 34.43%;
 }
 
 .pad-dir.down {
-  left: 28%;
-  bottom: 7%;
-  width: 44%;
-  height: 35%;
+  left: 28.65%;
+  bottom: 0;
+  width: 42.7%;
+  height: 34.43%;
 }
 
 .pad-dir.left {
-  left: 7%;
-  top: 28%;
-  width: 35%;
-  height: 44%;
+  left: 0;
+  top: 32.78%;
+  width: 42.7%;
+  height: 34.43%;
 }
 
 .pad-dir.right {
-  right: 7%;
-  top: 28%;
-  width: 35%;
-  height: 44%;
+  left: 57.29%;
+  top: 32.78%;
+  width: 42.7%;
+  height: 34.43%;
 }
 
 /* sticks */
@@ -1449,17 +1449,17 @@ ul, ol {
 }
 
 .pad-stick.l {
-  left: 15.04%;
-  top: 75%;
-  width: 12%;
-  height: 23.33%;
+  left: 5.81%;
+  top: 40.74%;
+  width: 18.76%;
+  height: 40.65%;
 }
 
 .pad-stick.r {
-  left: 72.96%;
-  top: 75%;
-  width: 12%;
-  height: 23.33%;
+  left: 51.45%;
+  top: 56.11%;
+  width: 14.1%;
+  height: 30.65%;
 }
 
 .pad-stick.is-active {
@@ -1496,34 +1496,34 @@ ul, ol {
 }
 
 .pad-face.a {
-  left: 76.54%;
-  top: 63.96%;
-  width: 4.85%;
-  height: 9.44%;
+  left: 78.08%;
+  top: 71.2%;
+  width: 9.96%;
+  height: 21.57%;
   --hot: 134, 247, 189;
 }
 
 .pad-face.b {
-  left: 80.47%;
-  top: 56.97%;
-  width: 4.86%;
-  height: 9.44%;
+  left: 85.81%;
+  top: 52.13%;
+  width: 10%;
+  height: 21.67%;
   --hot: 255, 158, 203;
 }
 
 .pad-face.x {
-  left: 72.6%;
-  top: 56.97%;
-  width: 4.86%;
-  height: 9.44%;
+  left: 70.34%;
+  top: 52.13%;
+  width: 10%;
+  height: 21.67%;
   --hot: 125, 180, 255;
 }
 
 .pad-face.y {
-  left: 76.54%;
-  top: 49.98%;
-  width: 4.85%;
-  height: 9.44%;
+  left: 78.08%;
+  top: 33.06%;
+  width: 10%;
+  height: 21.67%;
   --hot: 255, 212, 120;
 }
 
@@ -1542,39 +1542,39 @@ ul, ol {
 }
 
 .pad-util.l3 {
-  left: 42%;
-  top: 92.34%;
-  width: 2.29%;
-  height: 3.88%;
+  left: 35.3%;
+  top: 18.33%;
+  width: 4.49%;
+  height: 3.7%;
 }
 
 .pad-util.view {
-  left: 44.93%;
-  top: 92.34%;
-  width: 3.14%;
-  height: 3.88%;
+  left: 42.82%;
+  top: 34.54%;
+  width: 6.5%;
+  height: 13.98%;
 }
 
 .pad-util.guide {
-  left: 48.71%;
-  top: 91.78%;
-  width: 2.58%;
-  height: 5%;
+  left: 47.09%;
+  top: 11.57%;
+  width: 5.81%;
+  height: 12.5%;
   border-radius: 50%;
 }
 
 .pad-util.menu {
-  left: 51.93%;
-  top: 92.34%;
-  width: 3.14%;
-  height: 3.88%;
+  left: 52.31%;
+  top: 33.06%;
+  width: 6.71%;
+  height: 14.54%;
 }
 
 .pad-util.r3 {
-  left: 55.71%;
-  top: 92.34%;
-  width: 2.29%;
-  height: 3.88%;
+  left: 58.38%;
+  top: 11.57%;
+  width: 4.49%;
+  height: 3.7%;
 }
 
 .card-foot {
