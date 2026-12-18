@@ -437,8 +437,35 @@ fn advertised_host(args: &Args) -> (String, bool) {
 /// Pick the address phones should use. A laptop can be on two networks at
 /// once (home Wi-Fi + its own Mobile Hotspot), and the default route points at
 /// the wrong one. Prefer Windows' Mobile Hotspot / ICS address when present.
+/// Virtual adapters (VMware, VirtualBox, WireGuard, Hamachi, Bluetooth, etc.)
+/// are skipped so the QR code / install page never advertises an address
+/// phones cannot reach.
+fn is_virtual_iface(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    n.contains("vmware")
+        || n.contains("virtualbox")
+        || n.contains("virtual ")
+        || n.contains("-virtual")
+        || n.contains("tunnel")
+        || n.contains("wireguard")
+        || n.contains("hamachi")
+        || n.contains("zerotier")
+        || n.contains("bluetooth")
+        || n.contains("pseudo")
+        || n.contains("loopback")
+        || n.contains("isdn")
+        || n.contains("wan ")
+        || n.contains("ppp")
+}
+
 fn pick_lan_host(interfaces: &[(String, IpAddr)], default: Option<IpAddr>) -> Option<IpAddr> {
-    if let Some(ip) = interfaces.iter().find_map(|(_, ip)| match ip {
+    let real: Vec<(String, IpAddr)> = interfaces
+        .iter()
+        .filter(|(name, _)| !is_virtual_iface(name))
+        .map(|(name, ip)| (name.clone(), *ip))
+        .collect();
+
+    if let Some(ip) = real.iter().find_map(|(_, ip)| match ip {
         // Windows Internet Connection Sharing always puts the host here.
         IpAddr::V4(v4) if v4.octets() == [192, 168, 137, 1] => Some(*ip),
         _ => None,
@@ -446,7 +473,7 @@ fn pick_lan_host(interfaces: &[(String, IpAddr)], default: Option<IpAddr>) -> Op
         return Some(ip);
     }
 
-    if let Some(ip) = interfaces.iter().find_map(|(name, ip)| {
+    if let Some(ip) = real.iter().find_map(|(name, ip)| {
         let name = name.to_ascii_lowercase();
         let is_ap = name.contains("wi-fi direct") || name.contains("local area connection*");
         match ip {
@@ -457,9 +484,10 @@ fn pick_lan_host(interfaces: &[(String, IpAddr)], default: Option<IpAddr>) -> Op
         return Some(ip);
     }
 
+    // Prefer the default-route IP only if it is on a real (non-virtual) adapter.
     match default {
-        Some(ip) if !ip.is_loopback() => Some(ip),
-        _ => interfaces
+        Some(ip) if !ip.is_loopback() && real.iter().any(|(_, i)| *i == ip) => Some(ip),
+        _ => real
             .iter()
             .find_map(|(_, ip)| (!ip.is_loopback()).then_some(*ip)),
     }
