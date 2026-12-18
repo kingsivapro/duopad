@@ -49,11 +49,7 @@
     <span id="driver-chip" class="chip" title="Virtual controller driver status">
       <i class="chip-dot"></i><span id="driver-text">CHECKING DRIVER</span>
     </span>
-    <span class="chip chip-quiet">v<span id="version">0.2.0</span></span>
-    <a class="play-link" href="/play" target="_blank" rel="noopener">
-      Open controller
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
-    </a>
+    <span class="chip chip-quiet">v<span id="version">0.2.1</span></span>
   </div>
 </header>
 
@@ -153,51 +149,31 @@
           </div>
           <span class="state-pill" data-card-state="1"><i></i><span data-card-state-label>WAITING</span></span>
         </header>
-        <div class="monitor">
-          <div class="monitor-top">
-            <span class="mini-bumper" data-vis-btn="lb">LB</span>
-            <span class="trigger-meter" data-vis-trigger="lt"><b>LT</b><span><i></i></span></span>
-            <span class="monitor-live"><i></i>LIVE</span>
-            <span class="trigger-meter rt" data-vis-trigger="rt"><b>RT</b><span><i></i></span></span>
-            <span class="mini-bumper" data-vis-btn="rb">RB</span>
-          </div>
-          <div class="monitor-main">
-            <div class="cluster cluster-left">
-              <div class="mini-stick" data-vis-stick="l" aria-label="Left stick">
-                <span class="mini-stick-cross"></span>
-                <span class="mini-stick-dot"></span>
-              </div>
-              <div class="mini-dpad" aria-label="D-pad">
-                <span class="dpad-slot up" data-vis-dir="up"></span>
-                <span class="dpad-slot left" data-vis-dir="left"></span>
-                <span class="dpad-slot hub"></span>
-                <span class="dpad-slot right" data-vis-dir="right"></span>
-                <span class="dpad-slot down" data-vis-dir="down"></span>
-              </div>
-            </div>
-            <div class="cluster cluster-middle">
-              <div class="system-row">
-                <span class="mini-sys" data-vis-btn="back">VIEW</span>
-                <span class="mini-guide" data-vis-btn="guide">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.2 8.2 12 12l3.8-3.8M8.2 15.8 12 12l3.8 3.8"/></svg>
-                </span>
-                <span class="mini-sys" data-vis-btn="start">MENU</span>
-              </div>
-              <span class="monitor-caption" data-input-status>NO INPUT</span>
-              <span class="stick-clicks"><b data-vis-btn="l3">L3</b><b data-vis-btn="r3">R3</b></span>
-            </div>
-            <div class="cluster cluster-right">
-              <div class="mini-face" aria-label="Face buttons">
-                <span class="y" data-vis-btn="y">Y</span>
-                <span class="x" data-vis-btn="x">X</span>
-                <span class="b" data-vis-btn="b">B</span>
-                <span class="a" data-vis-btn="a">A</span>
-              </div>
-              <div class="mini-stick" data-vis-stick="r" aria-label="Right stick">
-                <span class="mini-stick-cross"></span>
-                <span class="mini-stick-dot"></span>
-              </div>
-            </div>
+        <div class="pad-view" role="img" aria-label="Live view of the DuoPad phone controller">
+          <img class="pad-shot" src="/images/controller-current.png" alt="" width="1400" height="720" draggable="false">
+          <span class="pad-caption" data-input-status>NO INPUT</span>
+          <div class="pad-overlay" aria-hidden="true">
+            <span class="pad-trigger lt" data-vis-trigger="lt" style="--v:0"></span>
+            <span class="pad-trigger rt" data-vis-trigger="rt" style="--v:0"></span>
+            <span class="pad-hot lb" data-vis-btn="lb"></span>
+            <span class="pad-hot rb" data-vis-btn="rb"></span>
+            <span class="pad-dpad">
+              <span class="pad-dir up" data-vis-dir="up"></span>
+              <span class="pad-dir down" data-vis-dir="down"></span>
+              <span class="pad-dir left" data-vis-dir="left"></span>
+              <span class="pad-dir right" data-vis-dir="right"></span>
+            </span>
+            <span class="pad-stick l" data-vis-stick="l"><span class="mini-stick-dot"></span></span>
+            <span class="pad-stick r" data-vis-stick="r"><span class="mini-stick-dot"></span></span>
+            <span class="pad-face a" data-vis-btn="a"></span>
+            <span class="pad-face b" data-vis-btn="b"></span>
+            <span class="pad-face x" data-vis-btn="x"></span>
+            <span class="pad-face y" data-vis-btn="y"></span>
+            <span class="pad-util l3" data-vis-btn="l3"></span>
+            <span class="pad-util view" data-vis-btn="back"></span>
+            <span class="pad-util guide" data-vis-btn="guide"></span>
+            <span class="pad-util menu" data-vis-btn="start"></span>
+            <span class="pad-util r3" data-vis-btn="r3"></span>
           </div>
         </div>
         <footer class="card-foot">
@@ -218,51 +194,31 @@
           </div>
           <span class="state-pill" data-card-state="2"><i></i><span data-card-state-label>WAITING</span></span>
         </header>
-        <div class="monitor">
-          <div class="monitor-top">
-            <span class="mini-bumper" data-vis-btn="lb">LB</span>
-            <span class="trigger-meter" data-vis-trigger="lt"><b>LT</b><span><i></i></span></span>
-            <span class="monitor-live"><i></i>LIVE</span>
-            <span class="trigger-meter rt" data-vis-trigger="rt"><b>RT</b><span><i></i></span></span>
-            <span class="mini-bumper" data-vis-btn="rb">RB</span>
-          </div>
-          <div class="monitor-main">
-            <div class="cluster cluster-left">
-              <div class="mini-stick" data-vis-stick="l" aria-label="Left stick">
-                <span class="mini-stick-cross"></span>
-                <span class="mini-stick-dot"></span>
-              </div>
-              <div class="mini-dpad" aria-label="D-pad">
-                <span class="dpad-slot up" data-vis-dir="up"></span>
-                <span class="dpad-slot left" data-vis-dir="left"></span>
-                <span class="dpad-slot hub"></span>
-                <span class="dpad-slot right" data-vis-dir="right"></span>
-                <span class="dpad-slot down" data-vis-dir="down"></span>
-              </div>
-            </div>
-            <div class="cluster cluster-middle">
-              <div class="system-row">
-                <span class="mini-sys" data-vis-btn="back">VIEW</span>
-                <span class="mini-guide" data-vis-btn="guide">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.2 8.2 12 12l3.8-3.8M8.2 15.8 12 12l3.8 3.8"/></svg>
-                </span>
-                <span class="mini-sys" data-vis-btn="start">MENU</span>
-              </div>
-              <span class="monitor-caption" data-input-status>NO INPUT</span>
-              <span class="stick-clicks"><b data-vis-btn="l3">L3</b><b data-vis-btn="r3">R3</b></span>
-            </div>
-            <div class="cluster cluster-right">
-              <div class="mini-face" aria-label="Face buttons">
-                <span class="y" data-vis-btn="y">Y</span>
-                <span class="x" data-vis-btn="x">X</span>
-                <span class="b" data-vis-btn="b">B</span>
-                <span class="a" data-vis-btn="a">A</span>
-              </div>
-              <div class="mini-stick" data-vis-stick="r" aria-label="Right stick">
-                <span class="mini-stick-cross"></span>
-                <span class="mini-stick-dot"></span>
-              </div>
-            </div>
+        <div class="pad-view" role="img" aria-label="Live view of the DuoPad phone controller">
+          <img class="pad-shot" src="/images/controller-current.png" alt="" width="1400" height="720" draggable="false">
+          <span class="pad-caption" data-input-status>NO INPUT</span>
+          <div class="pad-overlay" aria-hidden="true">
+            <span class="pad-trigger lt" data-vis-trigger="lt" style="--v:0"></span>
+            <span class="pad-trigger rt" data-vis-trigger="rt" style="--v:0"></span>
+            <span class="pad-hot lb" data-vis-btn="lb"></span>
+            <span class="pad-hot rb" data-vis-btn="rb"></span>
+            <span class="pad-dpad">
+              <span class="pad-dir up" data-vis-dir="up"></span>
+              <span class="pad-dir down" data-vis-dir="down"></span>
+              <span class="pad-dir left" data-vis-dir="left"></span>
+              <span class="pad-dir right" data-vis-dir="right"></span>
+            </span>
+            <span class="pad-stick l" data-vis-stick="l"><span class="mini-stick-dot"></span></span>
+            <span class="pad-stick r" data-vis-stick="r"><span class="mini-stick-dot"></span></span>
+            <span class="pad-face a" data-vis-btn="a"></span>
+            <span class="pad-face b" data-vis-btn="b"></span>
+            <span class="pad-face x" data-vis-btn="x"></span>
+            <span class="pad-face y" data-vis-btn="y"></span>
+            <span class="pad-util l3" data-vis-btn="l3"></span>
+            <span class="pad-util view" data-vis-btn="back"></span>
+            <span class="pad-util guide" data-vis-btn="guide"></span>
+            <span class="pad-util menu" data-vis-btn="start"></span>
+            <span class="pad-util r3" data-vis-btn="r3"></span>
           </div>
         </div>
         <footer class="card-foot">
@@ -311,10 +267,8 @@
   </section>
 
   <footer class="footer">
-    <span>DUOPAD <b>v<span id="footer-version">0.2.0</span></b> · runs entirely on this PC</span>
+    <span>DUOPAD <b>v<span id="footer-version">0.2.1</span></b> · runs entirely on this PC</span>
     <span class="footer-links">
-      <a href="/play" target="_blank" rel="noopener">Controller</a>
-      <span class="dot"></span>
       <a href="/api/status" target="_blank" rel="noopener">Status JSON</a>
     </span>
   </footer>

@@ -22,6 +22,15 @@ No router, no internet, no app store — just scan a QR code.
 
 Works with any game that supports XInput controllers — including split-screen and co-op titles.
 
+## Screenshots
+
+![DuoPad dashboard with live controller preview](docs/dashboard.jpg)
+
+![DuoPad phone controller](web/images/controller-current.png)
+
+The two controller cards on the dashboard mirror the current phone controller layout and
+light up live as each player moves sticks, pulls triggers, or presses buttons.
+
 ## Install from Releases
 
 Grab the latest builds from the [Releases](../../releases/latest) page — no build tools needed.
