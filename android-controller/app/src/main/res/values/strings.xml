@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">DuoPad Controller</string>
+    <string name="status_connecting">Connecting…</string>
+    <string name="status_connected">Connected</string>
+    <string name="status_disconnected">Disconnected</string>
+    <string name="status_seat_unassigned">No seat</string>
+    <string name="status_seat_p1">Player 1</string>
+    <string name="status_seat_p2">Player 2</string>
+    <string name="btn_take_p1">Take Player 1</string>
+    <string name="btn_take_p2">Take Player 2</string>
+    <string name="btn_leave">Leave Seat</string>
+    <string name="btn_settings">Settings</string>
+    <string name="btn_retry">Retry</string>
+    <string name="err_cannot_connect">Cannot connect to PC. Make sure DuoPad is running and this phone is on the same hotspot.</string>
+    <string name="settings_title">Controller Settings</string>
+    <string name="pc_ip_label">PC IP address</string>
+    <string name="pc_ip_hint">e.g. 192.168.137.1</string>
+    <string name="port_label">Port</string>
+    <string name="port_hint">8080</string>
+    <string name="save_btn">Save</string>
+    <string name="cancel_btn">Cancel</string>
+</resources>

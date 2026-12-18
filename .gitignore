@@ -1,0 +1,13 @@
+/target
+*.pdb
+.DS_Store
+
+# IDE / Android Studio
+.idea/
+*.iml
+
+# Android build artifacts
+android-controller/.gradle/
+android-controller/build/
+android-controller/app/build/
+android-controller/local.properties

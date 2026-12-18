@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#05080f">
+  <meta name="color-scheme" content="dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="DuoPad">
+  <title>DuoPad — Controller</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/play.css?v=3">
+</head>
+<body>
+<div id="app" class="app">
+  <div class="ambient" aria-hidden="true">
+    <div class="ambient-glow glow-a"></div>
+    <div class="ambient-glow glow-b"></div>
+    <div class="grid-lines"></div>
+    <div class="vignette"></div>
+  </div>
+
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="DuoPad home">
+      <span class="brand-mark">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <defs>
+            <linearGradient id="bgA" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#43e9ff"/><stop offset="1" stop-color="#2d6bff"/>
+            </linearGradient>
+            <linearGradient id="bgB" x1="1" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ff74b7"/><stop offset="1" stop-color="#a63dff"/>
+            </linearGradient>
+          </defs>
+          <rect x="1.5" y="8" width="17" height="16" rx="7" fill="url(#bgA)" opacity=".85"/>
+          <rect x="13.5" y="8" width="17" height="16" rx="7" fill="url(#bgB)" opacity=".8"/>
+          <circle cx="7" cy="15" r="2.1" fill="#041019"/>
+          <circle cx="12.5" cy="15" r="2.1" fill="#041019"/>
+          <circle cx="22" cy="17" r="2.1" fill="#041019"/>
+          <circle cx="27" cy="17" r="2.1" fill="#041019"/>
+        </svg>
+      </span>
+      <span class="brand-word">DUOPAD</span>
+    </a>
+
+    <div class="topbar-center">
+      <span id="seat-badge" class="seat-badge is-hidden">P1</span>
+      <span id="conn-pill" class="conn-pill"><i class="status-dot"></i><span id="conn-text">LINKING</span></span>
+      <span id="latency-pill" class="latency-pill is-hidden"><span id="latency-value">--</span><small>MS</small></span>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="fullscreen-btn" class="icon-btn" type="button" aria-label="Toggle fullscreen" title="Fullscreen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></svg>
+      </button>
+      <button id="settings-btn" class="icon-btn" type="button" aria-label="Controller settings" title="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="arrange-bar" class="arrange-bar is-hidden" role="dialog" aria-label="Arrange controls">
+    <div class="arrange-copy">
+      <b>Arrange controls</b>
+      <small>Drag to move. Tap any control, then use the slider.</small>
+    </div>
+    <div id="arrange-resize" class="arrange-resize is-hidden">
+      <span id="arrange-resize-label">All face buttons</span>
+      <input id="arrange-resize-slider" class="range" type="range" min="40" max="200" step="1" value="100" aria-label="Control size">
+      <span id="arrange-resize-value" class="arrange-resize-value">100%</span>
+      <button id="arrange-resize-close" class="arrange-resize-close" type="button" aria-label="Hide size slider">✕</button>
+    </div>
+    <div class="arrange-actions">
+      <button id="arrange-reset" class="ghost-btn" type="button">Reset</button>
+      <button id="arrange-done" class="primary-btn" type="button">Done</button>
+    </div>
+  </div>
+
+  <main id="gamepad" class="gamepad" aria-hidden="true">
+    <div class="controller-bg"></div>
+    <div class="shoulder shoulder-left">
+      <button id="lt" class="trigger trigger-lt" data-control="lt" data-move="lt" type="button" aria-label="Left trigger">
+        <span class="trigger-fill"></span>
+        <span class="trigger-shine"></span>
+        <span class="trigger-label">LT</span>
+        <span class="trigger-value">0%</span>
+      </button>
+      <button id="lb" class="bumper" data-button="lb" data-move="lb" type="button" aria-label="Left bumper">LB</button>
+    </div>
+
+    <div class="shoulder shoulder-right">
+      <button id="rb" class="bumper" data-button="rb" data-move="rb" type="button" aria-label="Right bumper">RB</button>
+      <button id="rt" class="trigger trigger-rt" data-control="rt" data-move="rt" type="button" aria-label="Right trigger">
+        <span class="trigger-fill"></span>
+        <span class="trigger-shine"></span>
+        <span class="trigger-label">RT</span>
+        <span class="trigger-value">0%</span>
+      </button>
+    </div>
+
+    <section class="side side-left">
+      <div id="dpad" class="dpad" data-move="dpad" role="button" tabindex="0" aria-label="Directional pad">
+        <span class="dpad-disc"></span>
+        <span class="dpad-arrow arrow-up" data-dir="up"></span>
+        <span class="dpad-arrow arrow-right" data-dir="right"></span>
+        <span class="dpad-arrow arrow-down" data-dir="down"></span>
+        <span class="dpad-arrow arrow-left" data-dir="left"></span>
+        <span class="dpad-hub"></span>
+      </div>
+
+      <div id="stick-l" class="stick" data-stick="l" data-move="stickL" role="button" tabindex="0" aria-label="Left stick">
+        <span class="stick-glow"></span>
+        <span class="stick-base"></span>
+        <span class="stick-crosshair"></span>
+        <span class="stick-knob"><span class="stick-knob-inner"></span></span>
+        <span class="stick-label">MOVE</span>
+      </div>
+    </section>
+
+    <div class="utility" data-move="utility">
+      <button class="mini-btn" data-button="l3" data-move="l3" type="button" aria-label="Left stick click">L3</button>
+      <button class="mini-btn wide" data-button="back" data-move="view" type="button" aria-label="View button">VIEW</button>
+      <button class="guide-btn" data-button="guide" data-move="guide" type="button" aria-label="Guide button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.8 7.2 12 12l5.2-4.8M6.8 16.8 12 12l5.2 4.8"/><circle cx="12" cy="12" r="9"/></svg>
+      </button>
+      <button class="mini-btn wide" data-button="start" data-move="menu" type="button" aria-label="Menu button">MENU</button>
+      <button class="mini-btn" data-button="r3" data-move="r3" type="button" aria-label="Right stick click">R3</button>
+    </div>
+
+    <section class="side side-right">
+      <div class="face" role="group" aria-label="Face buttons">
+        <button class="face-btn face-y" data-button="y" data-move="faceY" type="button" aria-label="Y button">Y</button>
+        <button class="face-btn face-x" data-button="x" data-move="faceX" type="button" aria-label="X button">X</button>
+        <button class="face-btn face-b" data-button="b" data-move="faceB" type="button" aria-label="B button">B</button>
+        <button class="face-btn face-a" data-button="a" data-move="faceA" type="button" aria-label="A button">A</button>
+      </div>
+
+      <div id="stick-r" class="stick" data-stick="r" data-move="stickR" role="button" tabindex="0" aria-label="Right stick">
+        <span class="stick-glow"></span>
+        <span class="stick-base"></span>
+        <span class="stick-crosshair"></span>
+        <span class="stick-knob"><span class="stick-knob-inner"></span></span>
+        <span class="stick-label">LOOK</span>
+      </div>
+    </section>
+  </main>
+
+  <section id="lobby" class="overlay lobby" aria-label="Player selection">
+    <div class="lobby-inner">
+      <div class="lobby-head">
+        <img class="lobby-icon" src="/icons/icon.svg" alt="" width="58" height="58">
+        <div class="eyebrow"><span class="eyebrow-line"></span>LOCAL GAMEPAD BRIDGE<span class="eyebrow-line"></span></div>
+        <h1>Choose your <em>player</em></h1>
+        <p class="lede">Two phones. One PC. No internet required.</p>
+      </div>
+
+      <div id="seat-grid" class="seat-grid">
+        <button class="seat-card seat-p1" data-slot="1" type="button">
+          <span class="seat-index">01</span>
+          <span class="seat-glow"></span>
+          <span class="seat-kicker">CONTROLLER ONE</span>
+          <span class="seat-title">PLAYER ONE</span>
+          <span class="seat-status" data-seat-status="1"><i></i><span data-seat-label>CHECKING…</span></span>
+          <span class="seat-cta"><span data-seat-cta>TAKE THIS SEAT</span> <b>→</b></span>
+        </button>
+
+        <button class="seat-card seat-p2" data-slot="2" type="button">
+          <span class="seat-index">02</span>
+          <span class="seat-glow"></span>
+          <span class="seat-kicker">CONTROLLER TWO</span>
+          <span class="seat-title">PLAYER TWO</span>
+          <span class="seat-status" data-seat-status="2"><i></i><span data-seat-label>CHECKING…</span></span>
+          <span class="seat-cta"><span data-seat-cta>TAKE THIS SEAT</span> <b>→</b></span>
+        </button>
+      </div>
+
+      <div class="lobby-foot">
+        <span id="lobby-conn" class="lobby-conn"><i></i><span>CONNECTING TO PC…</span></span>
+        <span class="lobby-sep"></span>
+        <button id="keyboard-hint-btn" class="text-btn" type="button">Keyboard test</button>
+        <span class="lobby-hint">Same hotspot as the PC</span>
+      </div>
+
+      <div id="keyboard-hint" class="keyboard-hint is-hidden">
+        <b>Desktop test keys</b>
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> left stick</span>
+        <span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> right stick</span>
+        <span><kbd>J</kbd> A · <kbd>K</kbd> B · <kbd>U</kbd> X · <kbd>I</kbd> Y</span>
+        <span><kbd>Q</kbd> LB · <kbd>E</kbd> RB · <kbd>1</kbd> LT · <kbd>3</kbd> RT</span>
+        <span><kbd>Enter</kbd> start · <kbd>Backspace</kbd> view · <kbd>G</kbd> guide</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="reconnect" class="overlay reconnect is-hidden" aria-live="polite">
+    <div class="reconnect-card">
+      <div class="scan-ring" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="eyebrow"><span class="eyebrow-line"></span>LINK LOST<span class="eyebrow-line"></span></div>
+      <h2>Reconnecting to your PC</h2>
+      <p>Keep this page open. Make sure the PC is running and this phone is still on the same hotspot.</p>
+      <div class="reconnect-actions">
+        <button id="retry-btn" class="primary-btn" type="button">Retry now</button>
+        <button id="back-to-lobby" class="ghost-btn" type="button">Choose a seat</button>
+      </div>
+      <p class="reconnect-small">DuoPad retries automatically every few seconds.</p>
+    </div>
+  </section>
+
+  <section id="rotate" class="overlay rotate is-hidden" aria-label="Rotate your phone">
+    <div class="rotate-card">
+      <div class="rotate-phone" aria-hidden="true">
+        <span class="rotate-screen"></span>
+        <span class="rotate-arrow">↻</span>
+      </div>
+      <h2>Turn your phone sideways</h2>
+      <p>The full gamepad is built for landscape play.</p>
+      <button id="rotate-dismiss" class="ghost-btn" type="button">Continue anyway</button>
+    </div>
+  </section>
+
+  <div id="sheet-backdrop" class="sheet-backdrop is-hidden"></div>
+  <aside id="settings" class="settings-sheet" aria-label="Controller settings" aria-hidden="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div>
+        <div class="eyebrow">ON-DEVICE TUNING</div>
+        <h2>Controls</h2>
+      </div>
+      <button id="sheet-close" class="icon-btn" type="button" aria-label="Close settings">✕</button>
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-copy">
+        <span>Haptic feedback</span>
+        <small>Button taps and in-game rumble</small>
+      </div>
+      <label class="switch">
+        <input id="haptics-toggle" type="checkbox" checked>
+        <span class="switch-track"><span class="switch-thumb"></span></span>
+      </label>
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-copy">
+        <span>Low-latency link</span>
+        <small>Tiny keepalive keeps phone Wi-Fi awake</small>
+      </div>
+      <label class="switch">
+        <input id="low-latency-toggle" type="checkbox" checked>
+        <span class="switch-track"><span class="switch-thumb"></span></span>
+      </label>
+    </div>
+
+    <div class="setting-row setting-column">
+      <div class="setting-copy spread">
+        <span>Stick deadzone</span>
+        <small id="deadzone-value">8%</small>
+      </div>
+      <input id="deadzone" class="range" type="range" min="0" max="30" step="1" value="8">
+      <div class="range-labels"><span>PRECISE</span><span>LOOSE</span></div>
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-copy">
+        <span>Invert right stick</span>
+        <small>Flip camera Y for flight controls</small>
+      </div>
+      <label class="switch">
+        <input id="invert-y" type="checkbox">
+        <span class="switch-track"><span class="switch-thumb"></span></span>
+      </label>
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-copy">
+        <span>Digital triggers</span>
+        <small>Tap for a full pull instead of dragging</small>
+      </div>
+      <label class="switch">
+        <input id="digital-triggers" type="checkbox">
+        <span class="switch-track"><span class="switch-thumb"></span></span>
+      </label>
+    </div>
+
+    <div class="sheet-section-head">
+      <span class="eyebrow">LOOK &amp; FEEL</span>
+      <button id="look-reset" class="text-btn" type="button">Reset look</button>
+    </div>
+
+    <div class="setting-row setting-column look-row">
+      <div class="setting-copy spread">
+        <span>LED theme</span>
+        <small id="theme-value">Duo seat colors</small>
+      </div>
+      <div id="theme-grid" class="theme-grid" role="group" aria-label="LED color theme">
+        <button class="theme-chip is-selected" data-theme="duo" type="button" aria-pressed="true">
+          <span class="theme-swatch" style="--sw1:#43e9ff;--sw2:#ff74b7"></span>
+          <span>Duo</span>
+        </button>
+        <button class="theme-chip" data-theme="aurora" type="button" aria-pressed="false">
+          <span class="theme-swatch" style="--sw1:#43e9ff;--sw2:#2d6bff"></span>
+          <span>Aurora</span>
+        </button>
+        <button class="theme-chip" data-theme="ember" type="button" aria-pressed="false">
+          <span class="theme-swatch" style="--sw1:#ff9f45;--sw2:#ff3d68"></span>
+          <span>Ember</span>
+        </button>
+        <button class="theme-chip" data-theme="acid" type="button" aria-pressed="false">
+          <span class="theme-swatch" style="--sw1:#b6ff3d;--sw2:#00e5a0"></span>
+          <span>Acid</span>
+        </button>
+        <button class="theme-chip" data-theme="violet" type="button" aria-pressed="false">
+          <span class="theme-swatch" style="--sw1:#c084ff;--sw2:#ff4fd8"></span>
+          <span>Violet</span>
+        </button>
+        <button class="theme-chip" data-theme="ice" type="button" aria-pressed="false">
+          <span class="theme-swatch" style="--sw1:#d7f4ff;--sw2:#66b8ff"></span>
+          <span>Ice</span>
+        </button>
+        <button class="theme-chip" data-theme="mono" type="button" aria-pressed="false">
+          <span class="theme-swatch" style="--sw1:#f4f7ff;--sw2:#8f9bb3"></span>
+          <span>Mono</span>
+        </button>
+        <button id="custom-theme-chip" class="theme-chip" data-theme="custom" type="button" aria-pressed="false">
+          <span id="custom-theme-swatch" class="theme-swatch" style="--sw1:#43e9ff;--sw2:#2d6bff"></span>
+          <span>Custom</span>
+        </button>
+      </div>
+      <label class="custom-color-row" for="accent-color">
+        <span>Custom accent color</span>
+        <input id="accent-color" type="color" value="#43e9ff" aria-label="Custom accent color">
+      </label>
+    </div>
+
+    <div class="setting-row setting-column look-row">
+      <div class="setting-copy spread">
+        <span>Button LEDs</span>
+        <small id="led-style-value">Glow</small>
+      </div>
+      <div id="led-style" class="segmented" role="group" aria-label="Button LED style">
+        <button data-value="glow" class="is-selected" type="button" aria-pressed="true">Glow</button>
+        <button data-value="solid" type="button" aria-pressed="false">Solid</button>
+        <button data-value="ring" type="button" aria-pressed="false">Ring</button>
+        <button data-value="pulse" type="button" aria-pressed="false">Pulse</button>
+        <button data-value="off" type="button" aria-pressed="false">Off</button>
+      </div>
+    </div>
+
+    <div class="setting-row setting-column look-row">
+      <div class="setting-copy spread">
+        <span>Analog LEDs</span>
+        <small id="analog-style-value">Halo</small>
+      </div>
+      <div id="analog-style" class="segmented" role="group" aria-label="Analog stick LED style">
+        <button data-value="halo" class="is-selected" type="button" aria-pressed="true">Halo</button>
+        <button data-value="solid" type="button" aria-pressed="false">Solid</button>
+        <button data-value="ring" type="button" aria-pressed="false">Ring</button>
+        <button data-value="pulse" type="button" aria-pressed="false">Pulse</button>
+        <button data-value="off" type="button" aria-pressed="false">Off</button>
+      </div>
+    </div>
+
+    <div class="sheet-section-head">
+      <span class="eyebrow">CONTROL LAYOUT</span>
+      <button id="layout-reset" class="text-btn" type="button">Reset layout</button>
+    </div>
+
+    <div class="setting-row setting-column layout-row">
+      <div class="setting-copy spread">
+        <span>Left stick</span>
+        <small id="size-stick-l-value" class="setting-value">100%</small>
+      </div>
+      <input id="size-stick-l" class="range" type="range" min="60" max="130" step="5" value="100">
+    </div>
+
+    <div class="setting-row setting-column layout-row">
+      <div class="setting-copy spread">
+        <span>D-pad</span>
+        <small id="size-dpad-value" class="setting-value">100%</small>
+      </div>
+      <input id="size-dpad" class="range" type="range" min="60" max="130" step="5" value="100">
+    </div>
+
+    <div class="setting-row setting-column layout-row">
+      <div class="setting-copy spread">
+        <span>Right stick</span>
+        <small id="size-stick-r-value" class="setting-value">100%</small>
+      </div>
+      <input id="size-stick-r" class="range" type="range" min="60" max="130" step="5" value="100">
+    </div>
+
+    <div class="setting-row setting-column layout-row">
+      <div class="setting-copy spread">
+        <span>Face buttons</span>
+        <small id="size-face-value" class="setting-value">100%</small>
+      </div>
+      <input id="size-face" class="range" type="range" min="60" max="160" step="5" value="100">
+    </div>
+
+    <div class="setting-row setting-column layout-row">
+      <div class="setting-copy spread">
+        <span>Shoulder buttons</span>
+        <small id="size-shoulder-value" class="setting-value">100%</small>
+      </div>
+      <input id="size-shoulder" class="range" type="range" min="60" max="130" step="5" value="100">
+    </div>
+
+    <div class="setting-row setting-column layout-row">
+      <div class="setting-copy spread">
+        <span>Control gap</span>
+        <small id="stack-gap-value" class="setting-value">0 px</small>
+      </div>
+      <input id="stack-gap" class="range" type="range" min="0" max="28" step="2" value="0">
+    </div>
+
+    <div class="setting-row setting-column layout-row">
+      <div class="setting-copy spread">
+        <span>Controller background</span>
+        <small id="controller-bg-value" class="setting-value">None</small>
+      </div>
+      <div id="controller-bg-grid" class="theme-grid" role="group" aria-label="Controller background style">
+        <button class="theme-chip is-selected" data-bg="none" type="button" aria-pressed="true">
+          <span>None</span>
+        </button>
+        <button class="theme-chip" data-bg="grid" type="button" aria-pressed="false">
+          <span>Cyber grid</span>
+        </button>
+        <button class="theme-chip" data-bg="circuit" type="button" aria-pressed="false">
+          <span>Neon circuit</span>
+        </button>
+        <button class="theme-chip" data-bg="pulse" type="button" aria-pressed="false">
+          <span>Glow rings</span>
+        </button>
+      </div>
+    </div>
+
+    <p class="layout-note">Large sizes auto-fit so the pad never overlaps on short screens.</p>
+    <button id="arrange-open" class="wide-btn" type="button">Arrange buttons</button>
+    <p class="layout-note">Arrange opens the pad. Drag any button anywhere, or drag the space around a group to move the whole group. Positions are saved on this phone.</p>
+
+    <div class="sheet-section-head">
+      <span class="eyebrow">PLAY AIDS</span>
+      <button id="pes-preset" class="primary-btn" type="button">Apply PES 2017 preset</button>
+      <button id="play-aids-reset" class="text-btn" type="button">Reset aids</button>
+    </div>
+
+    <p class="layout-note">One-tap setup for PES 2017: sticky sprint, turbo shooting, exponential stick curve, digital triggers.</p>
+
+    <div class="setting-row">
+      <div class="setting-copy">
+        <span>Sticky buttons</span>
+        <small>Tap once to hold, tap again to release. Great for sprint.</small>
+      </div>
+      <label class="switch">
+        <input id="sticky-toggle" type="checkbox">
+        <span class="switch-track"><span class="switch-thumb"></span></span>
+      </label>
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-copy spread">
+        <span>Turbo (rapid fire)</span>
+        <small id="turbo-value" class="setting-value">Off</small>
+      </div>
+      <input id="turbo-rate" class="range" type="range" min="1" max="30" step="1" value="10">
+    </div>
+
+    <div class="setting-row setting-column">
+      <div class="setting-copy spread">
+        <span>Stick response curve</span>
+        <small>Linear = steady, Exponential = fine low-speed control</small>
+      </div>
+      <div id="stick-curve-grid" class="theme-grid" role="group" aria-label="Stick response curve">
+        <button class="theme-chip is-selected" data-curve="linear" type="button" aria-pressed="true">
+          <span>Linear</span>
+        </button>
+        <button class="theme-chip" data-curve="exponential" type="button" aria-pressed="false">
+          <span>Exponential</span>
+        </button>
+        <button class="theme-chip" data-curve="s-curve" type="button" aria-pressed="false">
+          <span>S-curve</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="sheet-section-head">
+      <span class="eyebrow">BUTTON MAP</span>
+      <button id="map-reset" class="text-btn" type="button">Reset map</button>
+    </div>
+
+    <div id="button-map" class="map-grid"></div>
+
+    <details class="map-details">
+      <summary>Utility &amp; D-pad</summary>
+      <div id="button-map-more" class="map-grid"></div>
+    </details>
+
+    <p class="layout-note">Each row picks what that on-screen control sends to the PC. A small badge marks remapped buttons while you play.</p>
+
+    <button id="sheet-fullscreen" class="wide-btn" type="button">Enter fullscreen</button>
+
+    <div class="sheet-meta">
+      <span>LATENCY <b id="sheet-latency">—</b></span>
+      <span>JITTER <b id="sheet-jitter">—</b></span>
+      <span>INPUT <b id="sheet-rate">—</b></span>
+      <span>SEAT <b id="sheet-seat">—</b></span>
+    </div>
+
+    <p id="link-tip" class="sheet-note is-hidden">High latency? Turn off VPN or battery saver, and try a 5 GHz hotspot.</p>
+
+    <button id="leave-btn" class="danger-btn" type="button">Leave player slot</button>
+    <p class="sheet-note">Keep this tab open while playing. Screen lock can pause input.</p>
+  </aside>
+
+  <section id="takeover" class="overlay modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="takeover-title">
+    <div class="modal-card">
+      <div class="modal-symbol">!</div>
+      <div class="eyebrow"><span class="eyebrow-line"></span>SEAT IN USE<span class="eyebrow-line"></span></div>
+      <h2 id="takeover-title">Take over Player 1?</h2>
+      <p>Another phone is controlling this player right now. Taking over disconnects it.</p>
+      <div class="modal-actions">
+        <button id="takeover-cancel" class="ghost-btn" type="button">Cancel</button>
+        <button id="takeover-confirm" class="primary-btn" type="button">Take over</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <noscript>
+    <div class="noscript">DuoPad needs JavaScript enabled to turn this browser into a controller.</div>
+  </noscript>
+</div>
+
+<script src="/js/play.js?v=3" defer></script>
+</body>
+</html>

@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#04070d">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="DuoPad turns two phones into Xbox 360 controllers for your Windows PC over a local hotspot.">
+  <title>DuoPad — Two phones. Two controllers. One PC.</title>
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/css/dashboard.css">
+</head>
+<body>
+<div class="ambient" aria-hidden="true">
+  <div class="ambient-glow glow-a"></div>
+  <div class="ambient-glow glow-b"></div>
+  <div class="ambient-glow glow-c"></div>
+  <div class="grid-lines"></div>
+  <div class="noise"></div>
+  <div class="vignette"></div>
+</div>
+
+<header class="topbar">
+  <a class="brand" href="/" aria-label="DuoPad dashboard">
+    <span class="brand-mark">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <defs>
+          <linearGradient id="markA" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#43e9ff"/><stop offset="1" stop-color="#2d6bff"/>
+          </linearGradient>
+          <linearGradient id="markB" x1="1" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#ff74b7"/><stop offset="1" stop-color="#a63dff"/>
+          </linearGradient>
+        </defs>
+        <rect x="1.5" y="8" width="17" height="16" rx="7" fill="url(#markA)" opacity=".85"/>
+        <rect x="13.5" y="8" width="17" height="16" rx="7" fill="url(#markB)" opacity=".8"/>
+        <circle cx="7" cy="15" r="2.1" fill="#041019"/>
+        <circle cx="12.5" cy="15" r="2.1" fill="#041019"/>
+        <circle cx="22" cy="17" r="2.1" fill="#041019"/>
+        <circle cx="27" cy="17" r="2.1" fill="#041019"/>
+      </svg>
+    </span>
+    <span class="brand-word">DUOPAD</span>
+    <span class="brand-tag">BRIDGE</span>
+  </a>
+
+  <div class="topbar-right">
+    <span id="driver-chip" class="chip" title="Virtual controller driver status">
+      <i class="chip-dot"></i><span id="driver-text">CHECKING DRIVER</span>
+    </span>
+    <span class="chip chip-quiet">v<span id="version">0.2.0</span></span>
+    <a class="play-link" href="/play" target="_blank" rel="noopener">
+      Open controller
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+    </a>
+  </div>
+</header>
+
+<main class="page">
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="pulse-dot"></span>LOCAL · LOW LATENCY · NO INTERNET</p>
+      <h1>Two phones.<br><span class="gradient-text">Two controllers.</span><br>One PC.</h1>
+      <p class="lede">
+        DuoPad turns the phones already in your pocket into a pair of virtual Xbox 360 pads.
+        Scan once, pick a player, and play split-screen or co-op on any Windows game.
+      </p>
+
+      <ol class="steps">
+        <li>
+          <span class="step-num">01</span>
+          <span class="step-copy"><b>Join the same hotspot</b><small>Connect this PC and both phones to one Wi-Fi network. No router or internet needed.</small></span>
+        </li>
+        <li>
+          <span class="step-num">02</span>
+          <span class="step-copy"><b>Scan the code with each phone</b><small>The controller opens in the browser. Add it to the home screen for a fullscreen gamepad.</small></span>
+        </li>
+        <li>
+          <span class="step-num">03</span>
+          <span class="step-copy"><b>Pick Player 1 and Player 2</b><small>Each phone claims its own seat. Windows sees two real Xbox 360 controllers.</small></span>
+        </li>
+      </ol>
+
+      <div class="hero-meta">
+        <span><i class="meta-icon">✓</i>Works with XInput games</span>
+        <span><i class="meta-icon">✓</i>iPhone &amp; Android</span>
+        <span><i class="meta-icon">✓</i>Nothing leaves your network</span>
+      </div>
+    </div>
+
+    <aside class="qr-card" aria-label="Connect a phone">
+      <div class="qr-glow" aria-hidden="true"></div>
+      <div class="qr-head">
+        <div>
+          <p class="eyebrow">JOIN THE GAME</p>
+          <h2>Scan to connect</h2>
+        </div>
+        <div class="qr-seats" title="Seat occupancy">
+          <span class="seat-pip" data-seat-mini="1"></span>
+          <span class="seat-pip" data-seat-mini="2"></span>
+        </div>
+      </div>
+
+      <div class="qr-tabs" role="tablist" aria-label="QR code type">
+        <button class="qr-tab is-active" id="qr-tab-play" data-qr-mode="play" type="button" role="tab" aria-selected="true">Controller</button>
+        <button class="qr-tab" id="qr-tab-install" data-qr-mode="install" type="button" role="tab" aria-selected="false">Install app</button>
+      </div>
+
+      <div class="qr-frame">
+        <span class="qr-corner tl"></span>
+        <span class="qr-corner tr"></span>
+        <span class="qr-corner bl"></span>
+        <span class="qr-corner br"></span>
+        <img id="qr-img" src="/qr.svg" alt="QR code that opens the DuoPad controller" width="240" height="240">
+      </div>
+
+      <div class="url-row">
+        <code id="play-url">http://-/play</code>
+        <button id="copy-url" class="copy-btn" type="button" title="Copy controller URL" aria-label="Copy controller URL">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+          <span>COPY</span>
+        </button>
+      </div>
+
+      <p class="qr-note" id="qr-note">Both phones can scan this same code. The page is served from your PC, so mobile data is never used.</p>
+
+      <div class="qr-foot">
+        <span class="live-dot"></span>
+        <span id="qr-status">BRIDGE STARTING…</span>
+      </div>
+    </aside>
+  </section>
+
+  <section class="section" aria-labelledby="seats-title">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">LIVE SEATS</p>
+        <h2 id="seats-title">Controllers</h2>
+      </div>
+      <span class="section-note"><i id="link-dot" class="live-dot"></i><span id="link-note">Connecting to bridge…</span></span>
+    </div>
+    <div id="seat-cards" class="seat-cards">
+      <article class="controller-card p1" data-card="1">
+        <div class="card-accent" aria-hidden="true"></div>
+        <header class="card-head">
+          <div class="card-ident">
+            <span class="pad-number">01</span>
+            <div>
+              <h3>PLAYER ONE</h3>
+              <p>Xbox 360 pad · seat 1</p>
+            </div>
+          </div>
+          <span class="state-pill" data-card-state="1"><i></i><span data-card-state-label>WAITING</span></span>
+        </header>
+        <div class="monitor">
+          <div class="monitor-top">
+            <span class="mini-bumper" data-vis-btn="lb">LB</span>
+            <span class="trigger-meter" data-vis-trigger="lt"><b>LT</b><span><i></i></span></span>
+            <span class="monitor-live"><i></i>LIVE</span>
+            <span class="trigger-meter rt" data-vis-trigger="rt"><b>RT</b><span><i></i></span></span>
+            <span class="mini-bumper" data-vis-btn="rb">RB</span>
+          </div>
+          <div class="monitor-main">
+            <div class="cluster cluster-left">
+              <div class="mini-stick" data-vis-stick="l" aria-label="Left stick">
+                <span class="mini-stick-cross"></span>
+                <span class="mini-stick-dot"></span>
+              </div>
+              <div class="mini-dpad" aria-label="D-pad">
+                <span class="dpad-slot up" data-vis-dir="up"></span>
+                <span class="dpad-slot left" data-vis-dir="left"></span>
+                <span class="dpad-slot hub"></span>
+                <span class="dpad-slot right" data-vis-dir="right"></span>
+                <span class="dpad-slot down" data-vis-dir="down"></span>
+              </div>
+            </div>
+            <div class="cluster cluster-middle">
+              <div class="system-row">
+                <span class="mini-sys" data-vis-btn="back">VIEW</span>
+                <span class="mini-guide" data-vis-btn="guide">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.2 8.2 12 12l3.8-3.8M8.2 15.8 12 12l3.8 3.8"/></svg>
+                </span>
+                <span class="mini-sys" data-vis-btn="start">MENU</span>
+              </div>
+              <span class="monitor-caption" data-input-status>NO INPUT</span>
+              <span class="stick-clicks"><b data-vis-btn="l3">L3</b><b data-vis-btn="r3">R3</b></span>
+            </div>
+            <div class="cluster cluster-right">
+              <div class="mini-face" aria-label="Face buttons">
+                <span class="y" data-vis-btn="y">Y</span>
+                <span class="x" data-vis-btn="x">X</span>
+                <span class="b" data-vis-btn="b">B</span>
+                <span class="a" data-vis-btn="a">A</span>
+              </div>
+              <div class="mini-stick" data-vis-stick="r" aria-label="Right stick">
+                <span class="mini-stick-cross"></span>
+                <span class="mini-stick-dot"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <footer class="card-foot">
+          <span data-card-status>Waiting for Player 1 to connect</span>
+          <span class="card-meta">XBOX 360 · XINPUT</span>
+        </footer>
+      </article>
+
+      <article class="controller-card p2" data-card="2">
+        <div class="card-accent" aria-hidden="true"></div>
+        <header class="card-head">
+          <div class="card-ident">
+            <span class="pad-number">02</span>
+            <div>
+              <h3>PLAYER TWO</h3>
+              <p>Xbox 360 pad · seat 2</p>
+            </div>
+          </div>
+          <span class="state-pill" data-card-state="2"><i></i><span data-card-state-label>WAITING</span></span>
+        </header>
+        <div class="monitor">
+          <div class="monitor-top">
+            <span class="mini-bumper" data-vis-btn="lb">LB</span>
+            <span class="trigger-meter" data-vis-trigger="lt"><b>LT</b><span><i></i></span></span>
+            <span class="monitor-live"><i></i>LIVE</span>
+            <span class="trigger-meter rt" data-vis-trigger="rt"><b>RT</b><span><i></i></span></span>
+            <span class="mini-bumper" data-vis-btn="rb">RB</span>
+          </div>
+          <div class="monitor-main">
+            <div class="cluster cluster-left">
+              <div class="mini-stick" data-vis-stick="l" aria-label="Left stick">
+                <span class="mini-stick-cross"></span>
+                <span class="mini-stick-dot"></span>
+              </div>
+              <div class="mini-dpad" aria-label="D-pad">
+                <span class="dpad-slot up" data-vis-dir="up"></span>
+                <span class="dpad-slot left" data-vis-dir="left"></span>
+                <span class="dpad-slot hub"></span>
+                <span class="dpad-slot right" data-vis-dir="right"></span>
+                <span class="dpad-slot down" data-vis-dir="down"></span>
+              </div>
+            </div>
+            <div class="cluster cluster-middle">
+              <div class="system-row">
+                <span class="mini-sys" data-vis-btn="back">VIEW</span>
+                <span class="mini-guide" data-vis-btn="guide">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.2 8.2 12 12l3.8-3.8M8.2 15.8 12 12l3.8 3.8"/></svg>
+                </span>
+                <span class="mini-sys" data-vis-btn="start">MENU</span>
+              </div>
+              <span class="monitor-caption" data-input-status>NO INPUT</span>
+              <span class="stick-clicks"><b data-vis-btn="l3">L3</b><b data-vis-btn="r3">R3</b></span>
+            </div>
+            <div class="cluster cluster-right">
+              <div class="mini-face" aria-label="Face buttons">
+                <span class="y" data-vis-btn="y">Y</span>
+                <span class="x" data-vis-btn="x">X</span>
+                <span class="b" data-vis-btn="b">B</span>
+                <span class="a" data-vis-btn="a">A</span>
+              </div>
+              <div class="mini-stick" data-vis-stick="r" aria-label="Right stick">
+                <span class="mini-stick-cross"></span>
+                <span class="mini-stick-dot"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <footer class="card-foot">
+          <span data-card-status>Waiting for Player 2 to connect</span>
+          <span class="card-meta">XBOX 360 · XINPUT</span>
+        </footer>
+      </article>
+    </div>
+  </section>
+
+  <section class="info-grid">
+    <article class="panel">
+      <p class="eyebrow">BRIDGE</p>
+      <h3>Driver &amp; link</h3>
+      <dl class="stats">
+        <div><dt>Mode</dt><dd id="stat-mode">—</dd></div>
+        <div><dt>Update rate</dt><dd id="stat-rate">—</dd></div>
+        <div><dt>Sockets</dt><dd id="stat-clients">—</dd></div>
+        <div><dt>Uptime</dt><dd id="stat-uptime">—</dd></div>
+      </dl>
+      <p id="driver-detail" class="driver-detail">Connecting to the bridge…</p>
+    </article>
+
+    <article class="panel">
+      <p class="eyebrow">QUICK CHECK</p>
+      <h3>Setup</h3>
+      <ul class="checklist">
+        <li id="check-driver"><span class="check"></span><span>ViGEmBus driver ready</span></li>
+        <li id="check-p1"><span class="check"></span><span>Player 1 phone paired</span></li>
+        <li id="check-p2"><span class="check"></span><span>Player 2 phone paired</span></li>
+      </ul>
+      <p class="panel-note">No driver yet? DuoPad falls back to simulation so you can still test the touch controls from any browser.</p>
+    </article>
+
+    <article class="panel">
+      <p class="eyebrow">NETWORK PLAYBOOK</p>
+      <h3>Hotspot tips</h3>
+      <ul class="tips">
+        <li><b>PC hotspot</b><span>Settings → Network &amp; internet → Mobile hotspot.</span></li>
+        <li><b>Phone hotspot</b><span>Join the PC to one phone's hotspot, then scan with both.</span></li>
+        <li><b>No connection?</b><span>Click below to open port 8080 in Windows Firewall.</span>
+          <button id="allow-firewall" class="primary-btn" type="button">Allow phones (open 8080)</button>
+        </li>
+      </ul>
+    </article>
+  </section>
+
+  <footer class="footer">
+    <span>DUOPAD <b>v<span id="footer-version">0.2.0</span></b> · runs entirely on this PC</span>
+    <span class="footer-links">
+      <a href="/play" target="_blank" rel="noopener">Controller</a>
+      <span class="dot"></span>
+      <a href="/api/status" target="_blank" rel="noopener">Status JSON</a>
+    </span>
+  </footer>
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="/js/dashboard.js" defer></script>
+</body>
+</html>

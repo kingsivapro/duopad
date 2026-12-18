@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#050912">
+  <title>Install DuoPad Controller</title>
+  <style>
+    :root {
+      --bg: #050912;
+      --panel: #0b1220;
+      --line: rgba(148, 186, 255, 0.14);
+      --line-strong: rgba(67, 233, 255, 0.32);
+      --text: #eef6ff;
+      --muted: #93a9c4;
+      --muted-2: #7187a3;
+      --cyan: #43e9ff;
+      --blue: #4f8cff;
+      --pink: #ff3da8;
+      --green: #43e9a0;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      color: var(--text);
+      background:
+        radial-gradient(70% 48% at 85% 0%, rgba(79, 140, 255, 0.18), transparent 62%),
+        radial-gradient(60% 42% at 8% 12%, rgba(67, 233, 255, 0.14), transparent 60%),
+        radial-gradient(50% 40% at 70% 100%, rgba(255, 61, 168, 0.10), transparent 65%),
+        var(--bg);
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap {
+      width: min(100%, 520px);
+      margin: 0 auto;
+      padding: 22px 18px 40px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 20px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      font-size: 14px;
+    }
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      color: #041019;
+      background: linear-gradient(135deg, var(--cyan), var(--blue) 55%, var(--pink));
+      box-shadow: 0 0 26px rgba(67, 233, 255, 0.35);
+    }
+    .brand-tag {
+      padding: 3px 8px;
+      border: 1px solid var(--line-strong);
+      border-radius: 999px;
+      color: var(--cyan);
+      font-size: 9px;
+      letter-spacing: 0.18em;
+    }
+    .card {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 26px;
+      padding: 24px 22px;
+      background:
+        radial-gradient(120% 80% at 100% 0%, rgba(39, 63, 102, 0.34), transparent 56%),
+        linear-gradient(155deg, rgba(17, 28, 46, 0.95), rgba(6, 11, 20, 0.98));
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--cyan), var(--blue), var(--pink));
+      opacity: 0.85;
+    }
+    .eyebrow {
+      margin: 0 0 8px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.2em;
+      color: var(--cyan);
+    }
+    h1 {
+      margin: 0;
+      font-size: 30px;
+      line-height: 1.05;
+      letter-spacing: -0.035em;
+    }
+    .grad {
+      background: linear-gradient(100deg, var(--cyan) 4%, var(--blue) 45%, var(--pink) 96%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .lede {
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 13.5px;
+      line-height: 1.65;
+    }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(8, 15, 26, 0.65);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .pill i {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 10px rgba(67, 233, 160, 0.8);
+    }
+    .download {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      margin-top: 20px;
+      padding: 16px 18px;
+      border-radius: 16px;
+      background: linear-gradient(100deg, var(--cyan), var(--blue) 58%, var(--pink));
+      color: #03101c;
+      text-decoration: none;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      box-shadow: 0 14px 36px rgba(67, 233, 255, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+    .download:hover { transform: translateY(-1px); filter: brightness(1.05); box-shadow: 0 18px 42px rgba(67, 233, 255, 0.3); }
+    .download:active { transform: translateY(0); }
+    .download svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+    .sub-actions {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      margin-top: 10px;
+      font-size: 12px;
+    }
+    .sub-actions a { color: var(--muted); text-decoration: none; border-bottom: 1px dashed rgba(147, 169, 196, 0.4); padding-bottom: 1px; }
+    .sub-actions a:hover { color: var(--cyan); border-color: var(--cyan); }
+    .steps {
+      list-style: none;
+      margin: 22px 0 0;
+      padding: 0;
+      border-top: 1px solid var(--line);
+    }
+    .steps li {
+      display: flex;
+      gap: 13px;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .num {
+      flex: none;
+      width: 30px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      border-radius: 10px;
+      border: 1px solid var(--line-strong);
+      background: rgba(67, 233, 255, 0.06);
+      color: var(--cyan);
+      font: 700 11px/1 var(--mono);
+    }
+    .steps b { display: block; font-size: 13.5px; margin-bottom: 3px; }
+    .steps small { display: block; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .addr {
+      margin-top: 16px;
+      padding: 13px 14px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: rgba(5, 10, 18, 0.62);
+    }
+    .addr-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted-2);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    .addr-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin-top: 9px;
+    }
+    .addr code {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font: 600 14px/1.3 var(--mono);
+      color: var(--text);
+    }
+    .copy {
+      flex: none;
+      padding: 8px 11px;
+      border: 1px solid var(--line-strong);
+      border-radius: 9px;
+      background: rgba(21, 34, 54, 0.7);
+      color: var(--cyan);
+      font: 800 9px/1 var(--sans);
+      letter-spacing: 0.14em;
+      cursor: pointer;
+    }
+    .hint {
+      margin: 12px 0 0;
+      color: var(--muted-2);
+      font-size: 11.5px;
+      line-height: 1.6;
+    }
+    .hint b { color: var(--muted); font-weight: 700; }
+    .foot {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      color: var(--muted-2);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 12px rgba(67, 233, 160, 0.9);
+    }
+    .dot.off { background: var(--pink); box-shadow: 0 0 12px rgba(255, 61, 168, 0.8); }
+    @media (max-width: 380px) {
+      h1 { font-size: 26px; }
+      .card { padding: 20px 16px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7 8h10a4 4 0 0 1 4 4v2.5a2.5 2.5 0 0 1-4.6 1.4L15.2 14H8.8l-1.2 1.9A2.5 2.5 0 0 1 3 14.5V12a4 4 0 0 1 4-4Z"/>
+          <path d="M8 10.5v3M6.5 12h3M15.5 11.5h.01M18 13h.01"/>
+        </svg>
+      </span>
+      <span>DUOPAD</span>
+      <span class="brand-tag">INSTALL</span>
+    </div>
+
+    <section class="card">
+      <p class="eyebrow">NATIVE ANDROID CONTROLLER</p>
+      <h1>Install <span class="grad">DuoPad Controller</span></h1>
+      <p class="lede">
+        The native app gives you fullscreen play mode, haptic-feeling neon pads, custom layout editing and low-latency direct input. Served straight from your PC over local Wi-Fi.
+      </p>
+      <div class="meta">
+        <span class="pill"><i></i>Android APK</span>
+        <span class="pill">Same Wi-Fi / hotspot</span>
+        <span class="pill">No internet needed</span>
+      </div>
+
+      <a class="download" id="download-btn" href="/download/app.apk" download="DuoPadController.apk">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4.5 20h15"/></svg>
+        Download APK
+      </a>
+      <div class="sub-actions">
+        <a href="/play">Use browser controller instead</a>
+        <a href="/">PC dashboard &amp; QR</a>
+      </div>
+
+      <ol class="steps">
+        <li>
+          <span class="num">01</span>
+          <span><b>Tap Download APK</b><small>Your phone saves DuoPadController.apk. If Chrome asks, choose “Download anyway”.</small></span>
+        </li>
+        <li>
+          <span class="num">02</span>
+          <span><b>Open the downloaded file and allow install</b><small>Android may ask to allow installs from Chrome or Files: Settings → Apps → Special access → Install unknown apps.</small></span>
+        </li>
+        <li>
+          <span class="num">03</span>
+          <span><b>Open DuoPad Controller and connect</b><small>Enter the PC address below in the app’s Connect dialog (or Settings). Pick Player 1 or Player 2 and play.</small></span>
+        </li>
+      </ol>
+
+      <div class="addr">
+        <div class="addr-label"><span>PC address for the app</span><span id="host-status">checking…</span></div>
+        <div class="addr-row">
+          <code id="host-addr">PC-IP:8080</code>
+          <button class="copy" id="copy-host" type="button">COPY</button>
+        </div>
+      </div>
+
+      <p class="hint">
+        <b>Note:</b> Android only. On iPhone or if you don’t want to install anything, use the browser controller. Both routes connect to the same two virtual Xbox 360 pads on this PC.
+      </p>
+
+      <div class="foot"><span class="dot" id="foot-dot"></span><span id="foot-text">LOCAL BRIDGE</span></div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+      const addr = document.getElementById("host-addr");
+      const status = document.getElementById("host-status");
+      const footDot = document.getElementById("foot-dot");
+      const footText = document.getElementById("foot-text");
+      const copyBtn = document.getElementById("copy-host");
+      let lastHost = "";
+
+      async function refresh() {
+        try {
+          const res = await fetch("/api/status", { cache: "no-store" });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const data = await res.json();
+          if (data.host && data.port) {
+            lastHost = `${data.host}:${data.port}`;
+            addr.textContent = lastHost;
+            status.textContent = "ready";
+            footDot.classList.remove("off");
+            footText.textContent = `BRIDGE v${data.version || ""} · ${data.pads?.mode === "vigem" ? "XBOX 360 READY" : "SIMULATION"}`;
+          }
+        } catch {
+          status.textContent = "offline";
+          footDot.classList.add("off");
+          footText.textContent = "BRIDGE OFFLINE";
+        }
+      }
+
+      copyBtn.addEventListener("click", async () => {
+        if (!lastHost) return;
+        try {
+          await navigator.clipboard.writeText(lastHost);
+          copyBtn.textContent = "COPIED";
+        } catch {
+          const area = document.createElement("textarea");
+          area.value = lastHost;
+          document.body.appendChild(area);
+          area.select();
+          try { document.execCommand("copy"); } catch {}
+          document.body.removeChild(area);
+          copyBtn.textContent = "COPIED";
+        }
+        window.setTimeout(() => { copyBtn.textContent = "COPY"; }, 1600);
+      });
+
+      refresh();
+      window.setInterval(refresh, 4000);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "name": "DuoPad Controller",
+  "short_name": "DuoPad",
+  "description": "Turn this phone into an Xbox 360 controller for a Windows PC on the same hotspot.",
+  "start_url": "/play",
+  "scope": "/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#04070d",
+  "theme_color": "#04070d",
+  "categories": ["games", "utilities"],
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
