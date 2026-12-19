@@ -26,9 +26,12 @@ Button bitmask and `PadInput` fields are kept in sync with the Rust bridge.
 - Analog triggers (LT/RT)
 - Face buttons A/B/X/Y, D-pad, LB/RB, L3/R3, View, Menu, Guide
 - Multi-touch (use both sticks + buttons simultaneously)
+- Built-in QR scanner (**Scan QR** button) to read the PC dashboard QR and connect instantly
 - Seat selection (Player 1 / Player 2) with takeover
 - Server rumble → phone vibration
 - Auto input loop at ~60 Hz
+- Foreground service + wake lock keeps the connection alive while minimized
+- Automatic reconnect (and seat rejoin) after network drops
 - PC IP / port settings (saved to SharedPreferences)
 - Landscape orientation, fullscreen, screen stays on
 
@@ -45,7 +48,8 @@ android-controller/
 │   └── src/main/
 │       ├── AndroidManifest.xml
 │       ├── java/com/duopad/controller/
-│       │   ├── MainActivity.kt        # UI + seat + WebSocket lifecycle
+│       │   ├── MainActivity.kt        # UI + seat + QR scanner + reconnects
+│       │   ├── KeepAliveService.kt    # Foreground service + wake lock
 │       │   ├── SettingsActivity.kt    # PC IP/port settings
 │       │   ├── GamepadView.kt         # Canvas-rendered gamepad + touch
 │       │   ├── InputState.kt          # Button/stick state tracking
@@ -57,9 +61,7 @@ android-controller/
 │           └── drawable/ (ic_launcher, ic_launcher_round)
 ```
 
-## Build the APK (you do this in Android Studio)
-
-I cannot compile APKs here — no Android SDK is installed on this machine. You build it yourself:
+## Build the APK
 
 ### Prerequisites
 - Android Studio (latest stable) with Android SDK
@@ -68,26 +70,28 @@ I cannot compile APKs here — no Android SDK is installed on this machine. You 
 ### Via Android Studio
 1. Open Android Studio → **File → Open** → select `duopad/android-controller`
 2. Wait for Gradle sync to finish
-3. Connect your Android phone (USB debugging on) or start an emulator
-4. Click **Run ▶** or **Build → Bundle(s) / APK(s) → Build APK(s)**
-5. Debug APK output:
-   `android-controller/app/build/outputs/apk/debug/app-debug.apk`
+3. Click **Build → Build Bundle(s) / APK(s) → Build APK(s)**
+4. Release APK output (signed with the debug key for sideloading):
+   `android-controller/app/build/outputs/apk/release/app-release.apk`
 
 ### Via command line
 ```powershell
 cd duopad/android-controller
 gradle wrapper
-./gradlew assembleDebug
-adb install app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease
+adb install app/build/outputs/apk/release/app-release.apk
 ```
 
 ## First run
 
 1. Make sure `duopad.exe` is running on your PC.
 2. Connect your phone to the same hotspot / Wi-Fi as the PC.
-3. Open the app. Default PC IP is `192.168.137.1` (Windows Mobile Hotspot), port `8080`.
-4. If your PC has a different IP, tap **Settings** and enter it (shown on the DuoPad dashboard / QR code).
-5. Tap **Take Player 1** (or Player 2) on each phone.
+3. Open **DuoPad Controller**.
+4. Tap **Scan QR** and point it at the controller QR on the PC dashboard — the PC
+   host and port are read from the QR and saved automatically. (Or tap **Settings**
+   and type the address shown on the dashboard, default `192.168.137.1:8080`.)
+5. Tap **Take Player 1** (or Player 2) on each phone. You can minimize the app —
+   the foreground service keeps the connection open.
 6. Launch a game with XInput / split-screen support.
 
 ## Requirements on the PC

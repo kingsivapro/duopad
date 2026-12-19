@@ -7,6 +7,7 @@ import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.util.AttributeSet
+import android.util.SparseArray
 import android.view.MotionEvent
 import android.view.View
 import androidx.core.content.ContextCompat
@@ -22,7 +23,7 @@ class GamepadView(context: Context, attrs: AttributeSet?) : View(context, attrs)
         textSize = 24f
         color = Color.WHITE
         textAlign = Paint.Align.CENTER
-        fakeBoldText = true
+        isFakeBoldText = true
     }
     private val inputState = InputState()
 
@@ -83,9 +84,11 @@ class GamepadView(context: Context, attrs: AttributeSet?) : View(context, attrs)
 
     private var lastInputTime = 0L
     private val inputHandler = Handler(Looper.getMainLooper())
-    private val inputRunnable = Runnable {
-        sendInputFrame()
-        inputHandler.postDelayed(inputRunnable, 16) // ~60 Hz
+    private val inputRunnable = object : Runnable {
+        override fun run() {
+            sendInputFrame()
+            inputHandler.postDelayed(this, 16) // ~60 Hz
+        }
     }
 
     private var vibrator: Vibrator? = null
@@ -385,21 +388,21 @@ class GamepadView(context: Context, attrs: AttributeSet?) : View(context, attrs)
             "STICK_R" -> { /* handled in move */ }
             "TRIGGER_L" -> triggerL = 0f
             "TRIGGER_R" -> triggerR = 0f
-            "BTN_A" -> press(Buttons.BTN_A); pressedA = true
-            "BTN_B" -> press(Buttons.BTN_B); pressedB = true
-            "BTN_X" -> press(Buttons.BTN_X); pressedX = true
-            "BTN_Y" -> press(Buttons.BTN_Y); pressedY = true
-            "BTN_LB" -> press(Buttons.BTN_LB); pressedLB = true
-            "BTN_RB" -> press(Buttons.BTN_RB); pressedRB = true
-            "BTN_L3" -> press(Buttons.BTN_L3); pressedL3 = true
-            "BTN_R3" -> press(Buttons.BTN_R3); pressedR3 = true
-            "BTN_VIEW" -> press(Buttons.BTN_BACK); pressedView = true
-            "BTN_MENU" -> press(Buttons.BTN_START); pressedMenu = true
-            "BTN_GUIDE" -> press(Buttons.BTN_GUIDE); pressedGuide = true
-            "DPAD_UP" -> press(Buttons.BTN_DPAD_UP); pressedDpadUp = true
-            "DPAD_DOWN" -> press(Buttons.BTN_DPAD_DOWN); pressedDpadDown = true
-            "DPAD_LEFT" -> press(Buttons.BTN_DPAD_LEFT); pressedDpadLeft = true
-            "DPAD_RIGHT" -> press(Buttons.BTN_DPAD_RIGHT); pressedDpadRight = true
+            "BTN_A" -> { press(Buttons.BTN_A); pressedA = true }
+            "BTN_B" -> { press(Buttons.BTN_B); pressedB = true }
+            "BTN_X" -> { press(Buttons.BTN_X); pressedX = true }
+            "BTN_Y" -> { press(Buttons.BTN_Y); pressedY = true }
+            "BTN_LB" -> { press(Buttons.BTN_LB); pressedLB = true }
+            "BTN_RB" -> { press(Buttons.BTN_RB); pressedRB = true }
+            "BTN_L3" -> { press(Buttons.BTN_L3); pressedL3 = true }
+            "BTN_R3" -> { press(Buttons.BTN_R3); pressedR3 = true }
+            "BTN_VIEW" -> { press(Buttons.BTN_BACK); pressedView = true }
+            "BTN_MENU" -> { press(Buttons.BTN_START); pressedMenu = true }
+            "BTN_GUIDE" -> { press(Buttons.BTN_GUIDE); pressedGuide = true }
+            "DPAD_UP" -> { press(Buttons.BTN_DPAD_UP); pressedDpadUp = true }
+            "DPAD_DOWN" -> { press(Buttons.BTN_DPAD_DOWN); pressedDpadDown = true }
+            "DPAD_LEFT" -> { press(Buttons.BTN_DPAD_LEFT); pressedDpadLeft = true }
+            "DPAD_RIGHT" -> { press(Buttons.BTN_DPAD_RIGHT); pressedDpadRight = true }
         }
         postInvalidate()
     }

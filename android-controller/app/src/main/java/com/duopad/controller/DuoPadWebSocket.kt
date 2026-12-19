@@ -1,8 +1,5 @@
 package com.duopad.controller
 
-import android.os.Handler
-import android.os.HandlerThread
-import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import com.google.gson.Gson
@@ -12,6 +9,15 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import com.duopad.controller.ServerMessage.Joined
+import com.duopad.controller.ServerMessage.Kicked
+import com.duopad.controller.ServerMessage.Lobby
+import com.duopad.controller.ServerMessage.Pong
+import com.duopad.controller.ServerMessage.Rejected
+import com.duopad.controller.ServerMessage.Rumble
+import com.duopad.controller.ServerMessage.Welcome
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
 /**
@@ -39,7 +45,7 @@ class DuoPadWebSocket private constructor(
         fun onPong(id: Long, clientMs: Double, serverMs: Long)
         fun onConnected()
         fun onDisconnected()
-        fun onFailure(e: Exception?)
+        fun onFailure(e: Throwable?)
     }
 
     private val gson: Gson = GsonBuilder().create()
@@ -50,26 +56,36 @@ class DuoPadWebSocket private constructor(
         .pingInterval(30, TimeUnit.SECONDS)
         .build()
 
+    @Volatile
     private var webSocket: WebSocket? = null
+    @Volatile
     private var isClosed = false
 
     // Ping keepalive
-    private val pingThread = HandlerThread("DuoPadPing").apply { start() }
-    private val pingHandler = Handler(pingThread.looper)
+    private val pingExecutor = Executors.newSingleThreadScheduledExecutor { runnable ->
+        Thread(runnable, "DuoPadPing").apply { isDaemon = true }
+    }
+    private var pingFuture: ScheduledFuture<*>? = null
     private var pingId = 0L
-    private val pingRunnable: Runnable = {
-        while (!isClosed) {
-            try {
-                Thread.sleep(1000)
-                pingId++
-                val t = SystemClock.elapsedRealtime() / 1000.0
-                sendPing(pingId, t)
-            } catch (e: InterruptedException) {
-                break
-            } catch (e: Exception) {
-                Log.w(tag, "ping error", e)
+
+    private fun startPing() {
+        stopPing()
+        pingFuture = pingExecutor.scheduleAtFixedRate({
+            if (!isClosed) {
+                try {
+                    pingId++
+                    val t = SystemClock.elapsedRealtime() / 1000.0
+                    sendPing(pingId, t)
+                } catch (e: Exception) {
+                    Log.w(tag, "ping error", e)
+                }
             }
-        }
+        }, 3, 5, TimeUnit.SECONDS)
+    }
+
+    private fun stopPing() {
+        pingFuture?.cancel(false)
+        pingFuture = null
     }
 
     fun connect() {
@@ -81,7 +97,7 @@ class DuoPadWebSocket private constructor(
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 Log.d(tag, "WebSocket opened")
                 callback.onConnected()
-                pingHandler.post(pingRunnable)
+                startPing()
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
@@ -134,14 +150,14 @@ class DuoPadWebSocket private constructor(
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 Log.d(tag, "WebSocket closed: code=$code reason=$reason")
                 isClosed = true
-                pingHandler.removeCallbacks(pingRunnable)
+                stopPing()
                 callback.onDisconnected()
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 Log.e(tag, "WebSocket failure", t)
                 isClosed = true
-                pingHandler.removeCallbacks(pingRunnable)
+                stopPing()
                 callback.onFailure(t)
             }
         })
@@ -171,7 +187,7 @@ class DuoPadWebSocket private constructor(
 
     fun close() {
         isClosed = true
-        pingHandler.removeCallbacks(pingRunnable)
+        stopPing()
         webSocket?.close(1000, "client close")
         webSocket = null
     }

@@ -1,7 +1,5 @@
 package com.duopad.controller
 
-import com.google.gson.annotations.SerialName
-
 // Button bitmask — kept in sync with DuoPad Rust bridge (protocol.rs)
 object Buttons {
     const val BTN_A = 1 shl 0
@@ -21,15 +19,13 @@ object Buttons {
     const val BTN_DPAD_RIGHT = 1 shl 14
 }
 
-// Outgoing messages (client -> server) match ClientMessage in protocol.rs (snake_case)
-sealed class ClientMessage {
-    @SerialName("join")
-    data class Join(val slot: Int, @SerialName("force") val force: Boolean = false) : ClientMessage()
+// Outgoing messages (client -> server) match ClientMessage in protocol.rs (snake_case).
+// Gson serializes the `type` property from the base class so each message is tagged.
+sealed class ClientMessage(val type: String) {
+    data class Join(val slot: Int, val force: Boolean = false) : ClientMessage("join")
 
-    @SerialName("leave")
-    object Leave : ClientMessage()
+    object Leave : ClientMessage("leave")
 
-    @SerialName("input")
     data class Input(
         val lx: Float,
         val ly: Float,
@@ -38,36 +34,31 @@ sealed class ClientMessage {
         val lt: Float,
         val rt: Float,
         val b: Int
-    ) : ClientMessage()
+    ) : ClientMessage("input")
 
-    @SerialName("ping")
-    data class Ping(val id: Long, @SerialName("t") val t: Double = System.currentTimeMillis().toDouble() / 1000.0) : ClientMessage()
+    data class Ping(
+        val id: Long,
+        val t: Double = System.currentTimeMillis().toDouble() / 1000.0
+    ) : ClientMessage("ping")
 }
 
-// Incoming messages (server -> client) match ServerMessage in protocol.rs (snake_case)
+// Incoming messages (server -> client) match ServerMessage in protocol.rs (snake_case).
+// Field names intentionally mirror the JSON keys so Gson maps them directly.
 sealed class ServerMessage {
-    @SerialName("welcome")
     data class Welcome(val client_id: Long, val seats: List<SeatView>) : ServerMessage()
 
-    @SerialName("lobby")
     data class Lobby(val seats: List<SeatView>) : ServerMessage()
 
-    @SerialName("joined")
     data class Joined(val slot: Int) : ServerMessage()
 
-    @SerialName("rejected")
     data class Rejected(val slot: Int, val reason: String, val seats: List<SeatView>) : ServerMessage()
 
-    @SerialName("left")
     object Left : ServerMessage()
 
-    @SerialName("kicked")
     data class Kicked(val slot: Int, val client_id: Long) : ServerMessage()
 
-    @SerialName("rumble")
     data class Rumble(val slot: Int, val weak: Int, val strong: Int, val led: Int) : ServerMessage()
 
-    @SerialName("pong")
     data class Pong(val id: Long, val client_ms: Double, val server_ms: Long) : ServerMessage()
 }
 

@@ -79,6 +79,16 @@
             android:textSize="14sp" />
 
         <Button
+            android:id="@+id/btn_scan"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_margin="4dp"
+            android:backgroundTint="@color/color_accent2"
+            android:text="@string/btn_scan"
+            android:textColor="@color/color_primary"
+            android:textSize="14sp" />
+
+        <Button
             android:id="@+id/btn_settings"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
