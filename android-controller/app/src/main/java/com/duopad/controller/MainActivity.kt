@@ -2,9 +2,7 @@ package com.duopad.controller
 
 import android.Manifest
 import android.app.AlertDialog
-import android.content.Context
 import android.content.Intent
-import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
@@ -12,289 +10,284 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
-import android.widget.TextView
+import android.os.SystemClock
+import android.view.View
+import android.view.WindowManager
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.duopad.controller.databinding.ActivityMainBinding
-import com.google.gson.Gson
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : AppCompatActivity(), DuoPadWebSocket.Listener {
 
     private lateinit var binding: ActivityMainBinding
-    private lateinit var gamepad: GamepadView
-    private lateinit var tvStatus: TextView
-    private lateinit var tvSeat: TextView
+    private lateinit var webSocket: DuoPadWebSocket
+    private lateinit var gamepadView: GamepadView
+    private val handler = Handler(Looper.getMainLooper())
 
-    private lateinit var prefs: SharedPreferences
-    private lateinit var gson: Gson
-
-    private var ws: DuoPadWebSocket? = null
-    private var clientId: Long = -1
-    private var currentSlot: Int? = null
-    private var desiredSlot: Int? = null
-
-    private var currentHost: String = ""
-    private var currentPort: Int = 0
-    private var welcomed: Boolean = false
-    private var connectionGeneration: Int = 0
-    private var reconnectScheduled: Boolean = false
-    private var destroyed: Boolean = false
-
-    private val mainHandler = Handler(Looper.getMainLooper())
-
-    private val reconnectRunnable = Runnable {
-        reconnectScheduled = false
-        if (destroyed) return@Runnable
-        val host = prefs.getString(KEY_HOST, DEFAULT_HOST) ?: DEFAULT_HOST
-        val port = prefs.getString(KEY_PORT, DEFAULT_PORT)?.toIntOrNull() ?: 8080
-        connectWebSocket(host, port)
-    }
-
-    private val scanLauncher = registerForActivityResult(ScanContract()) { result ->
+    private val qrScanLauncher = registerForActivityResult(ScanContract()) { result ->
         val contents = result.contents
-        if (!contents.isNullOrBlank()) {
-            applyScannedQr(contents)
-        }
+        if (!contents.isNullOrBlank()) handleScannedQr(contents)
     }
 
     private val cameraPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) {
-                openScanner()
+                openQrScanner()
             } else {
                 Toast.makeText(this, R.string.scan_permission_needed, Toast.LENGTH_LONG).show()
             }
         }
 
-    private val notificationPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    // State
+    private var clientId: Long = 0
+    private var mySeat: Int = 0
+    private var isConnected: Boolean = false
+    private var lastInput: PadInput = PadInput()
+    private var pingId: Long = 0
+    private var prefs: PlayerPrefs = PlayerPrefs()
+    private var connectedHost: String = ""
+    private var connectedPort: Int = 0
+
+    // Play aids
+    private var turboEnabled: Boolean = false
+    private var turboRateHz: Int = 12
+    private var stickyEnabled: Boolean = false
+    private val stickyState = StickyState()
+    private val turboHeld = mutableSetOf<Int>()
+
+    // Lobby occupancy
+    private val seatOccupied = BooleanArray(2) { false }
+
+    // Fullscreen play mode (active while this phone holds a seat)
+    private var playMode: Boolean = false
+    private val playBackCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            if (mySeat != 0) releaseSeat()
+        }
+    }
+
+    private val turboTicker = object : Runnable {
+        override fun run() {
+            if (isConnected && mySeat != 0 && turboEnabled && turboHeld.isNotEmpty()) {
+                sendInput(lastInput)
+            }
+            handler.postDelayed(this, 16L)
+        }
+    }
+
+    // Analog motion is coalesced to ~125Hz (the bridge's pad poll rate) while digital
+    // taps/releases are sent immediately, so the WebSocket queue never builds lag.
+    private val inputMinIntervalMs = 8L
+    private var pendingMotionInput: PadInput? = null
+    private var motionPumpScheduled = false
+    private var lastInputSendUptimeMs = 0L
+    private val motionPump = object : Runnable {
+        override fun run() {
+            motionPumpScheduled = false
+            val pending = pendingMotionInput ?: return
+            pendingMotionInput = null
+            if (!isConnected || mySeat == 0) return
+            lastInputSendUptimeMs = SystemClock.uptimeMillis()
+            sendInput(pending)
+        }
+    }
+
+    private val pingTicker = object : Runnable {
+        override fun run() {
+            if (isConnected) {
+                pingId++
+                webSocket.ping(pingId, System.currentTimeMillis().toDouble())
+            }
+            handler.postDelayed(this, 1000L)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onBackPressedDispatcher.addCallback(this, playBackCallback)
 
-        gamepad = binding.gamepadView
-        tvStatus = binding.tvStatus
-        tvSeat = binding.tvSeat
-        prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        gson = Gson()
+        PreferencesManager.init(this)
+        prefs = PreferencesManager.load()
 
-        binding.btnTakeP1.setOnClickListener { connectAndJoin(1, false) }
-        binding.btnTakeP2.setOnClickListener { connectAndJoin(2, false) }
-        binding.btnLeave.setOnClickListener { leaveSeat() }
-        binding.btnScan.setOnClickListener { startQrScan() }
-        binding.btnSettings.setOnClickListener {
-            startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+        webSocket = DuoPadWebSocket.create(this)
+
+        gamepadView = binding.gamepadView
+        gamepadView.onInputChanged = { input, immediate ->
+            lastInput = input
+            submitInput(input, immediate)
+        }
+        gamepadView.onButtonPressed = { bit, pressed ->
+            onButtonEvent(bit, pressed)
         }
 
-        // Keep the connection alive while the app is minimized.
-        startKeepAlive()
-        requestNotificationPermissionIfNeeded()
+        setupClickListeners()
+        applyPrefsToGamepad()
+        updateSeatUI()
+        updateLobbyIndicators()
 
-        // Connect to WebSocket using saved settings
-        val host = prefs.getString(KEY_HOST, DEFAULT_HOST) ?: DEFAULT_HOST
-        val port = prefs.getString(KEY_PORT, DEFAULT_PORT)?.toIntOrNull() ?: 8080
-        connectWebSocket(host, port)
-
-        gamepad.onInputListener = { pad ->
-            ws?.sendInput(pad)
+        if (prefs.pcIp.isNotBlank()) {
+            connect(prefs.pcIp, prefs.port)
         }
+        handler.postDelayed(turboTicker, 16L)
+        handler.postDelayed(pingTicker, 1000L)
     }
 
-    private fun startKeepAlive() {
-        try {
-            KeepAliveService.start(this)
-        } catch (e: Exception) {
-            Log.w(TAG, "Could not start keep-alive service", e)
-        }
-    }
+    override fun onResume() {
+        super.onResume()
+        PreferencesManager.init(this)
+        prefs = PreferencesManager.load()
+        applyPrefsToGamepad()
+        updateSeatUI()
+        if (mySeat != 0) setPlayMode(true)
+        applyWindowFullscreen(playMode)
 
-    private fun requestNotificationPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
+        // Reconnect automatically if the PC address changed in Settings while connected.
+        val newHost = prefs.pcIp.trim()
+        if (newHost.isNotBlank() && (newHost != connectedHost || prefs.port != connectedPort) &&
+            (isConnected || connectedHost.isNotEmpty())
         ) {
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            connect(newHost, prefs.port)
         }
     }
 
-    private fun connectWebSocket(host: String, port: Int) {
-        mainHandler.removeCallbacks(reconnectRunnable)
-        reconnectScheduled = false
-        currentHost = host
-        currentPort = port
-        welcomed = false
-        currentSlot = null
-        updateSeatUI()
-        updateButtons()
-
-        val generation = ++connectionGeneration
-        DuoPadWebSocket.release()
-        setStatus("connecting")
-        gamepad.setConnection(false, null)
-        gamepad.clearInput()
-
-        val socket = DuoPadWebSocket.get(host, port, createCallback(generation))
-        ws = socket
-        socket.connect()
-    }
-
-    private fun createCallback(generation: Int): DuoPadWebSocket.WebSocketCallback {
-        return object : DuoPadWebSocket.WebSocketCallback {
-            private fun active(): Boolean = generation == connectionGeneration && !destroyed
-
-            override fun onConnected() = runOnUiThread {
-                if (active()) setStatus("connected")
-            }
-
-            override fun onDisconnected() = runOnUiThread {
-                if (active()) handleSocketLost()
-            }
-
-            override fun onFailure(e: Throwable?) = runOnUiThread {
-                if (active()) handleSocketLost()
-            }
-
-            override fun onWelcome(clientId: Long, seats: List<SeatView>) {
-                if (!active()) return
-                this@MainActivity.clientId = clientId
-                runOnUiThread {
-                    if (!active()) return@runOnUiThread
-                    welcomed = true
-                    setStatus("connected")
-                    updateSeats(seats)
-                    gamepad.setConnection(true, currentSlot)
-                    val wanted = desiredSlot
-                    if (currentSlot == null && wanted != null) {
-                        ws?.sendJoin(wanted, true)
-                    }
-                }
-            }
-
-            override fun onLobby(seats: List<SeatView>) = runOnUiThread {
-                if (active()) updateSeats(seats)
-            }
-
-            override fun onJoined(slot: Int) = runOnUiThread {
-                if (!active()) return@runOnUiThread
-                currentSlot = slot
-                desiredSlot = slot
-                setStatus("connected")
-                updateSeatUI()
-                updateButtons()
-                gamepad.setConnection(true, slot)
-                gamepad.startInputLoop()
-            }
-
-            override fun onRejected(slot: Int, reason: String, seats: List<SeatView>) = runOnUiThread {
-                if (!active()) return@runOnUiThread
-                updateSeats(seats)
-                desiredSlot = null
-                if (reason == "seat_taken") {
-                    AlertDialog.Builder(this@MainActivity)
-                        .setTitle("Seat in use")
-                        .setMessage("Another phone is controlling Player $slot. Take over?")
-                        .setPositiveButton("Take over") { _, _ ->
-                            desiredSlot = slot
-                            connectAndJoin(slot, true)
-                        }
-                        .setNegativeButton("Cancel") { _, _ ->
-                            desiredSlot = null
-                        }
-                        .show()
-                }
-            }
-
-            override fun onLeft() = runOnUiThread {
-                if (!active()) return@runOnUiThread
-                currentSlot = null
-                desiredSlot = null
-                updateSeatUI()
-                updateButtons()
-                gamepad.setConnection(true, null)
-                gamepad.clearInput()
-            }
-
-            override fun onKicked(slot: Int, clientId: Long) = runOnUiThread {
-                if (!active()) return@runOnUiThread
-                if (this@MainActivity.clientId == clientId) {
-                    currentSlot = null
-                    desiredSlot = null
-                    updateSeatUI()
-                    updateButtons()
-                    gamepad.setConnection(true, null)
-                    gamepad.clearInput()
-                }
-            }
-
-            override fun onRumble(slot: Int, weak: Int, strong: Int, led: Int) {
-                if (active() && currentSlot == slot) {
-                    runOnUiThread { gamepad.rumble(weak, strong) }
-                }
-            }
-
-            override fun onPong(id: Long, clientMs: Double, serverMs: Long) = Unit
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && playMode) {
+            window.decorView.post { if (playMode && hasWindowFocus()) applyWindowFullscreen(true) }
         }
     }
 
-    private fun handleSocketLost() {
-        setStatus("disconnected")
-        welcomed = false
-        currentSlot = null
-        updateSeatUI()
-        updateButtons()
-        gamepad.setConnection(false, null)
-        gamepad.clearInput()
-        scheduleReconnect()
+    /** Enter/leave dedicated play mode: pad fills the screen, system bars + lobby chrome hidden. */
+    private fun setPlayMode(enabled: Boolean) {
+        if (playMode == enabled) return
+        playMode = enabled
+        binding.headerBar.visibility = if (enabled) View.GONE else View.VISIBLE
+        binding.seatBar.visibility = if (enabled) View.GONE else View.VISIBLE
+        binding.gamepadView.panelFrameVisible = !enabled
+        playBackCallback.isEnabled = enabled
+        applyWindowFullscreen(enabled)
     }
 
-    private fun scheduleReconnect() {
-        if (destroyed || reconnectScheduled) return
-        reconnectScheduled = true
-        mainHandler.postDelayed(reconnectRunnable, RECONNECT_DELAY_MS)
-    }
-
-    private fun connectAndJoin(slot: Int, force: Boolean) {
-        desiredSlot = slot
-        val host = prefs.getString(KEY_HOST, DEFAULT_HOST) ?: DEFAULT_HOST
-        val port = prefs.getString(KEY_PORT, DEFAULT_PORT)?.toIntOrNull() ?: 8080
-        if (ws == null || host != currentHost || port != currentPort) {
-            connectWebSocket(host, port)
-            return
+    private fun applyWindowFullscreen(fullscreen: Boolean) {
+        WindowCompat.setDecorFitsSystemWindows(window, !fullscreen)
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = if (fullscreen) {
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                } else {
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+                }
+            }
         }
-        if (welcomed) {
-            ws?.sendJoin(slot, force)
+        if (fullscreen) {
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
         }
-        // If not welcomed yet, onWelcome() sends the join as soon as the socket opens.
     }
 
-    private fun leaveSeat() {
-        desiredSlot = null
-        currentSlot = null
-        ws?.sendLeave()
-        updateSeatUI()
-        updateButtons()
-        gamepad.setConnection(true, null)
-        gamepad.clearInput()
+    private fun setupClickListeners() {
+        binding.btnConnect.setOnClickListener { showConnectDialog() }
+        binding.btnScanQr.setOnClickListener { startQrScanner() }
+        binding.btnPlayer1.setOnClickListener { takeSeat(1) }
+        binding.btnPlayer2.setOnClickListener { takeSeat(2) }
+        binding.btnRelease.setOnClickListener { releaseSeat() }
+        binding.btnSettings.setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
+        binding.btnCustomize.setOnClickListener {
+            startActivity(Intent(this, CustomizationActivity::class.java))
+        }
     }
 
-    private fun startQrScan() {
+    private fun themedColors(seat: Int): Pair<Int, Int> = when (prefs.theme) {
+        Theme.DUO -> if (seat == 2) {
+            Color.parseColor("#FF5C7A") to Color.parseColor("#FFB020")
+        } else {
+            Color.parseColor("#22E4FF") to Color.parseColor("#FF2DA8")
+        }
+        Theme.AURORA -> Color.parseColor("#34D399") to Color.parseColor("#22D3EE")
+        Theme.EMBER -> Color.parseColor("#FB923C") to Color.parseColor("#EF4444")
+        Theme.ACID -> Color.parseColor("#A3E635") to Color.parseColor("#22C55E")
+        Theme.VIOLET -> Color.parseColor("#A78BFA") to Color.parseColor("#E879F9")
+        Theme.ICE -> Color.parseColor("#7DD3FC") to Color.parseColor("#38BDF8")
+        Theme.MONO -> Color.parseColor("#E5E7EB") to Color.parseColor("#9CA3AF")
+        Theme.CUSTOM -> parseColorSafe(prefs.customAccentColor, "#22E4FF") to Color.parseColor("#FF2DA8")
+    }
+
+    private fun parseColorSafe(hex: String, fallback: String): Int =
+        try { Color.parseColor(hex) } catch (_: Exception) { Color.parseColor(fallback) }
+
+    private fun applyPrefsToGamepad() {
+        gamepadView.stickResponse = prefs.stickResponse
+        gamepadView.digitalTriggers = prefs.digitalTriggers
+        gamepadView.customAccentColor = prefs.customAccentColor
+        gamepadView.buttonLedStyle = prefs.buttonLedStyle
+        gamepadView.analogLedStyle = prefs.analogLedStyle
+        gamepadView.customLayout = prefs.customLayout
+        gamepadView.customMapping = prefs.customMapping
+
+        turboEnabled = prefs.turbo
+        turboRateHz = prefs.turboRate.coerceIn(1, 30)
+        stickyEnabled = prefs.stickyButtons
+
+        val (primary, secondary) = themedColors(if (mySeat == 0) 1 else mySeat)
+        gamepadView.setThemeColors(primary, secondary)
+    }
+
+    // ── Connection ──
+
+    private fun showConnectDialog() {
+        val view = layoutInflater.inflate(R.layout.dialog_connect, null)
+        val editIp = view.findViewById<com.google.android.material.textfield.TextInputEditText>(R.id.edit_ip)
+        val editPort = view.findViewById<com.google.android.material.textfield.TextInputEditText>(R.id.edit_port)
+        editIp.setText(prefs.pcIp)
+        editPort.setText(prefs.port.toString())
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.connect_to_pc)
+            .setView(view)
+            .setPositiveButton(R.string.save) { _, _ ->
+                val ip = editIp.text.toString().trim()
+                val port = editPort.text.toString().trim().toIntOrNull()?.coerceIn(1, 65535) ?: 8080
+                if (ip.isBlank()) {
+                    Toast.makeText(this, R.string.error_cannot_connect, Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                prefs.pcIp = ip
+                prefs.port = port
+                PreferencesManager.save(prefs)
+                connect(ip, port)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun startQrScanner() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
             PackageManager.PERMISSION_GRANTED
         ) {
-            openScanner()
+            openQrScanner()
         } else {
             cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
         }
     }
 
-    private fun openScanner() {
+    private fun openQrScanner() {
         try {
             val options = ScanOptions()
                 .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
@@ -302,31 +295,24 @@ class MainActivity : AppCompatActivity() {
                 .setBeepEnabled(false)
                 .setOrientationLocked(false)
                 .setBarcodeImageEnabled(false)
-            scanLauncher.launch(options)
-        } catch (e: Exception) {
-            Log.w(TAG, "QR scanner failed to open", e)
+            qrScanLauncher.launch(options)
+        } catch (_: Exception) {
             Toast.makeText(this, R.string.scan_unavailable, Toast.LENGTH_LONG).show()
         }
     }
 
-    private fun applyScannedQr(raw: String) {
+    private fun handleScannedQr(raw: String) {
         val parsed = parseHostPort(raw)
         if (parsed == null) {
             Toast.makeText(this, R.string.scan_invalid, Toast.LENGTH_LONG).show()
             return
         }
         val (host, port) = parsed
-        prefs.edit()
-            .putString(KEY_HOST, host)
-            .putString(KEY_PORT, port.toString())
-            .apply()
-        Toast.makeText(this, getString(R.string.scan_connecting, host, port), Toast.LENGTH_SHORT)
-            .show()
-        desiredSlot = null
-        currentSlot = null
-        updateSeatUI()
-        updateButtons()
-        connectWebSocket(host, port)
+        prefs.pcIp = host
+        prefs.port = port
+        PreferencesManager.save(prefs)
+        Toast.makeText(this, getString(R.string.scan_connecting, host, port), Toast.LENGTH_SHORT).show()
+        connect(host, port)
     }
 
     /** Accepts DuoPad QR URLs (/play, /install), host:port, or bare hosts. */
@@ -340,88 +326,320 @@ class MainActivity : AppCompatActivity() {
             null
         } ?: return null
         val host = uri.host?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val looksLikeHost = host == "localhost" || host.contains('.') || host.contains(':')
-        if (!looksLikeHost) return null
+        if (host != "localhost" && !host.contains('.') && !host.contains(':')) return null
         val port = uri.port.takeIf { it in 1..65535 } ?: 8080
         return host to port
     }
 
-    private fun updateSeats(seats: List<SeatView>) {
-        val s1 = seats.firstOrNull { it.slot == 1 }?.connected ?: false
-        val s2 = seats.firstOrNull { it.slot == 2 }?.connected ?: false
-        binding.btnTakeP1.isEnabled = !s1 || currentSlot == 1
-        binding.btnTakeP2.isEnabled = !s2 || currentSlot == 2
+    private fun connect(host: String, port: Int) {
+        cancelPendingInput()
+        val cleanHost = host.trim()
+        connectedHost = cleanHost
+        connectedPort = port
+        isConnected = false
+        binding.statusText.text = getString(R.string.connecting)
+        webSocket.connect(cleanHost, port)
     }
 
-    private fun updateSeatUI() {
-        val text = when {
-            currentSlot == 1 -> getString(R.string.status_seat_p1)
-            currentSlot == 2 -> getString(R.string.status_seat_p2)
-            else -> getString(R.string.status_seat_unassigned)
+    private fun takeSeat(slot: Int) {
+        if (!isConnected) {
+            Toast.makeText(this, "Not connected to PC", Toast.LENGTH_SHORT).show()
+            return
         }
-        tvSeat.text = text
+        webSocket.join(slot, prefs.forceTakeover)
     }
 
-    private fun updateButtons() {
-        val hasSeat = currentSlot != null
-        binding.btnLeave.isEnabled = hasSeat
+    private fun releaseSeat() {
+        if (mySeat == 0) return
+        cancelPendingInput()
+        webSocket.leave()
+        mySeat = 0
+        stickyState.releaseAll()
+        turboHeld.clear()
+        lastInput = PadInput()
+        gamepadView.resetState()
+        gamepadView.setConnected(false)
+        gamepadView.setSeat(1)
+        applyPrefsToGamepad()
+        updateSeatUI()
+        setPlayMode(false)
     }
 
-    private fun setStatus(state: String) {
-        val (text, color) = when (state) {
-            "connecting" -> getString(R.string.status_connecting) to Color.parseColor("#ffb74d")
-            "connected" -> getString(R.string.status_connected) to Color.parseColor("#43e9ff")
-            else -> getString(R.string.status_disconnected) to Color.parseColor("#ff4d4d")
+    // ── Play aids ──
+
+    private fun onButtonEvent(bit: Int, pressed: Boolean) {
+        if (bit == 0) return
+        if (stickyEnabled && pressed) {
+            stickyState.toggle(bit)
         }
-        tvStatus.text = text
-        tvStatus.setBackgroundColor(
-            Color.argb(135, Color.red(color), Color.green(color), Color.blue(color))
+        if (turboEnabled) {
+            if (pressed) turboHeld.add(bit) else turboHeld.remove(bit)
+        }
+    }
+
+    private fun cancelPendingInput() {
+        pendingMotionInput = null
+        if (motionPumpScheduled) {
+            handler.removeCallbacks(motionPump)
+            motionPumpScheduled = false
+        }
+    }
+
+    /**
+     * Tap/button/release events ([immediate] = true) go out right away. Stick and
+     * trigger motion is rate-limited to ~125Hz with a trailing update, keeping the
+     * wire queue empty so latency stays low and stick motion stays smooth.
+     */
+    private fun submitInput(input: PadInput, immediate: Boolean) {
+        if (!isConnected || mySeat == 0) {
+            pendingMotionInput = null
+            return
+        }
+        if (immediate) {
+            cancelPendingInput()
+            lastInputSendUptimeMs = SystemClock.uptimeMillis()
+            sendInput(input)
+            return
+        }
+        pendingMotionInput = input
+        val now = SystemClock.uptimeMillis()
+        val elapsed = now - lastInputSendUptimeMs
+        if (elapsed >= inputMinIntervalMs) {
+            cancelPendingInput()
+            lastInputSendUptimeMs = now
+            sendInput(input)
+        } else if (!motionPumpScheduled) {
+            motionPumpScheduled = true
+            handler.postDelayed(motionPump, inputMinIntervalMs - elapsed)
+        }
+    }
+
+    private fun sendInput(input: PadInput) {
+        if (!isConnected || mySeat == 0) return
+
+        var buttons = input.b and BUTTON_MASK
+
+        // Turbo rapid-fire: alternate held buttons on/off at the configured rate.
+        if (turboEnabled && turboHeld.isNotEmpty()) {
+            var heldMask = 0
+            for (bit in turboHeld) heldMask = heldMask or bit
+            heldMask = heldMask and BUTTON_MASK
+            buttons = buttons and heldMask.inv()
+            val interval = (1000L / turboRateHz.coerceAtLeast(1)).coerceAtLeast(1L)
+            if ((System.currentTimeMillis() / interval) % 2L == 0L) {
+                buttons = buttons or heldMask
+            }
+        }
+
+        // Sticky buttons: stay latched until tapped again.
+        if (stickyEnabled) {
+            buttons = buttons or (stickyState.getActiveBits() and BUTTON_MASK)
+        }
+
+        webSocket.sendJson(
+            PadInput(input.lx, input.ly, input.rx, input.ry, input.lt, input.rt, buttons).toJson()
         )
     }
 
+    // ── UI helpers ──
+
+    private fun updateSeatUI() {
+        val p1Mine = mySeat == 1
+        val p2Mine = mySeat == 2
+
+        binding.btnPlayer1.isEnabled = isConnected && !p1Mine && (!seatOccupied[0] || prefs.forceTakeover)
+        binding.btnPlayer2.isEnabled = isConnected && !p2Mine && (!seatOccupied[1] || prefs.forceTakeover)
+        binding.btnRelease.isEnabled = mySeat != 0
+
+        binding.btnPlayer1.text = when {
+            p1Mine -> "P1 (You)"
+            seatOccupied[0] -> "P1 Taken"
+            else -> "Take Player 1"
+        }
+        binding.btnPlayer2.text = when {
+            p2Mine -> "P2 (You)"
+            seatOccupied[1] -> "P2 Taken"
+            else -> "Take Player 2"
+        }
+
+        binding.seatIndicator.text = if (mySeat != 0) "Seat: Player $mySeat" else "No Seat"
+        val color = when (mySeat) {
+            1 -> themedColors(1).first
+            2 -> themedColors(2).first
+            else -> getColor(R.color.text_secondary)
+        }
+        binding.seatIndicator.setTextColor(color)
+    }
+
+    private fun updateLobbyIndicators() {
+        binding.seatP1Indicator.text = if (seatOccupied[0]) "● P1" else "○ P1"
+        binding.seatP2Indicator.text = if (seatOccupied[1]) "● P2" else "○ P2"
+        binding.seatP1Indicator.setTextColor(getColor(if (seatOccupied[0]) R.color.accent_p1 else R.color.text_secondary))
+        binding.seatP2Indicator.setTextColor(getColor(if (seatOccupied[1]) R.color.accent_p2 else R.color.text_secondary))
+    }
+
+    private fun updateSeats(seats: Array<SeatView>) {
+        if (seats.isEmpty()) return
+        for (s in seats) {
+            val idx = s.slot - 1
+            if (idx in 0..1) seatOccupied[idx] = s.connected
+        }
+        updateLobbyIndicators()
+        updateSeatUI()
+    }
+
+    private fun showConnectedUi(connectedNow: Boolean) {
+        binding.cardConnect.visibility = if (connectedNow) View.GONE else View.VISIBLE
+        binding.cardGamepad.visibility = if (connectedNow) View.VISIBLE else View.GONE
+    }
+
+    // ── DuoPadWebSocket.Listener (background threads) ──
+
+    override fun onConnected(clientId: Long, seats: Array<SeatView>) {
+        this.clientId = clientId
+        isConnected = true
+        handler.post {
+            binding.statusText.text = getString(R.string.connected)
+            showConnectedUi(true)
+            updateSeats(seats)
+            updateSeatUI()
+            gamepadView.setConnected(true)
+            Toast.makeText(this, "Connected to PC", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onDisconnected() {
+        val wasSeated = mySeat
+        isConnected = false
+        mySeat = 0
+        handler.post {
+            binding.statusText.text = getString(R.string.disconnected)
+            binding.latencyText.text = "-- ms"
+            showConnectedUi(false)
+            seatOccupied[0] = false
+            seatOccupied[1] = false
+            updateLobbyIndicators()
+            if (wasSeated != 0) {
+                Toast.makeText(this, "Disconnected from PC", Toast.LENGTH_SHORT).show()
+            }
+            cancelPendingInput()
+            stickyState.releaseAll()
+            turboHeld.clear()
+            gamepadView.resetState()
+            gamepadView.setConnected(false)
+            updateSeatUI()
+            setPlayMode(false)
+        }
+    }
+
+    override fun onConnectionFailed(error: String) {
+        isConnected = false
+        mySeat = 0
+        handler.post {
+            binding.statusText.text = getString(R.string.error_cannot_connect)
+            showConnectedUi(false)
+            updateSeatUI()
+            cancelPendingInput()
+            setPlayMode(false)
+            Toast.makeText(this, getString(R.string.error_check_firewall), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun onLobby(seats: Array<SeatView>) {
+        handler.post { updateSeats(seats) }
+    }
+
+    override fun onJoined(slot: Int) {
+        mySeat = slot
+        seatOccupied[slot - 1] = true
+        prefs.seat = slot
+        PreferencesManager.save(prefs)
+        handler.post {
+            cancelPendingInput()
+            lastInputSendUptimeMs = 0L
+            stickyState.releaseAll()
+            turboHeld.clear()
+            lastInput = PadInput()
+            gamepadView.resetState()
+            gamepadView.setSeat(slot)
+            applyPrefsToGamepad()
+            gamepadView.setConnected(true)
+            updateLobbyIndicators()
+            updateSeatUI()
+            setPlayMode(true)
+            Toast.makeText(this, "Joined as Player $slot", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onRejected(slot: Int, reason: String, seats: Array<SeatView>) {
+        handler.post {
+            if (mySeat == slot) mySeat = 0
+            updateSeats(seats)
+            val msg = when (reason) {
+                "seat_taken" -> "Player $slot is already taken by another phone"
+                "invalid_slot" -> "Invalid seat $slot"
+                else -> "Seat $slot rejected: $reason"
+            }
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onLeft() {
+        val prevSeat = mySeat
+        mySeat = 0
+        if (prevSeat in 1..2) seatOccupied[prevSeat - 1] = false
+        handler.post {
+            cancelPendingInput()
+            stickyState.releaseAll()
+            turboHeld.clear()
+            lastInput = PadInput()
+            gamepadView.resetState()
+            gamepadView.setConnected(false)
+            updateLobbyIndicators()
+            updateSeatUI()
+            setPlayMode(false)
+        }
+    }
+
+    override fun onKicked(slot: Int, kickedClientId: Long) {
+        if (mySeat == slot && kickedClientId == clientId) {
+            mySeat = 0
+            handler.post {
+                cancelPendingInput()
+                stickyState.releaseAll()
+                turboHeld.clear()
+                gamepadView.resetState()
+                gamepadView.setConnected(false)
+                updateSeatUI()
+                setPlayMode(false)
+                Toast.makeText(this, "You were kicked from Player $slot", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    override fun onRumble(slot: Int, weak: Int, strong: Int, led: Int) {
+        if (mySeat == slot) {
+            handler.post { gamepadView.vibrate(weak, strong) }
+        }
+    }
+
+    override fun onPong(latencyMs: Double, serverMs: Long) {
+        handler.post {
+            if (isConnected) {
+                binding.latencyText.text = "${latencyMs.toInt().coerceAtLeast(0)} ms"
+            }
+        }
+    }
+
+    override fun onTelemetry(pads: Array<PadInput>) {
+        // PC dashboard telemetry — not needed on the controller.
+    }
+
     override fun onDestroy() {
-        destroyed = true
-        mainHandler.removeCallbacksAndMessages(null)
-        gamepad.stopInputLoop()
-        ws?.close()
-        DuoPadWebSocket.release()
-        ws = null
-        KeepAliveService.stop(this)
+        // Disconnect first so any synchronous onDisconnected callback is queued
+        // before we purge the handler below.
+        webSocket.disconnect()
+        handler.removeCallbacksAndMessages(null)
         super.onDestroy()
-    }
-
-    override fun onPause() {
-        super.onPause()
-        gamepad.stopInputLoop()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        // Make sure the keep-alive service is still running after returning.
-        startKeepAlive()
-        val host = prefs.getString(KEY_HOST, DEFAULT_HOST) ?: DEFAULT_HOST
-        val port = prefs.getString(KEY_PORT, DEFAULT_PORT)?.toIntOrNull() ?: 8080
-        if (host != currentHost || port != currentPort) {
-            // Settings were edited or a new QR was applied while paused.
-            desiredSlot = null
-            connectWebSocket(host, port)
-        }
-        if (currentSlot != null) gamepad.startInputLoop()
-    }
-
-    companion object {
-        private const val TAG = "DuoPad"
-        private const val PREFS = "duopad_controller_prefs"
-        private const val KEY_HOST = "pc_host"
-        private const val KEY_PORT = "pc_port"
-        private const val DEFAULT_HOST = "192.168.137.1"
-        private const val DEFAULT_PORT = "8080"
-        private const val RECONNECT_DELAY_MS = 2500L
-
-        fun start(context: Context) {
-            val intent = Intent(context, MainActivity::class.java)
-            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
-        }
     }
 }

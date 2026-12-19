@@ -59,11 +59,9 @@ For the native Kotlin controller instead:
 3. Open the APK and install it (requires Android 6.0 or newer).
 4. Start `duopad.exe` on the PC first, open **DuoPad Controller**, tap **Scan QR** and
    point it at the controller QR on the PC dashboard. The PC IP/port is filled in and saved
-   automatically (you can still enter it manually in **Settings**, default
+   automatically (you can still enter it manually via **Connect to PC**, default
    `192.168.137.1:8080`).
-5. Pick **Take Player 1** or **Take Player 2**. The app keeps a foreground service and
-   wake lock so the connection stays alive while it is minimized, and reconnects
-   automatically if the socket drops.
+5. Pick **Take Player 1** or **Take Player 2**.
 
 ## Requirements
 

@@ -1,215 +1,384 @@
 package com.duopad.controller
 
-import android.os.SystemClock
-import android.util.Log
-import com.google.gson.Gson
-import com.google.gson.GsonBuilder
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.Response
-import okhttp3.WebSocket
-import okhttp3.WebSocketListener
-import com.duopad.controller.ServerMessage.Joined
-import com.duopad.controller.ServerMessage.Kicked
-import com.duopad.controller.ServerMessage.Lobby
-import com.duopad.controller.ServerMessage.Pong
-import com.duopad.controller.ServerMessage.Rejected
-import com.duopad.controller.ServerMessage.Rumble
-import com.duopad.controller.ServerMessage.Welcome
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.io.OutputStream
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.util.concurrent.Executors
-import java.util.concurrent.ScheduledFuture
-import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+import kotlin.random.Random
 
 /**
- * Manages the WebSocket connection to the DuoPad PC bridge.
+ * Minimal RFC 6455 WebSocket client built on java.net.Socket (no OkHttp dependency).
+ * Handles the DuoPad JSON protocol over ws://<host>:<port>/ws.
  *
- * Protocol (matches Rust bridge protocol.rs / ws.rs):
- *   ws://<host>:<port>/ws
- *   Client -> Server: join, leave, input, ping  (JSON, snake_case, tagged by "type")
- *   Server -> Client: welcome, lobby, joined, rejected, left, kicked, rumble, pong
+ * Listener callbacks are invoked on background threads — post to the main thread
+ * before touching UI.
  */
 class DuoPadWebSocket private constructor(
-    private val host: String,
-    private val port: Int,
-    private val callback: WebSocketCallback
+    private val listener: Listener
 ) {
 
-    interface WebSocketCallback {
-        fun onWelcome(clientId: Long, seats: List<SeatView>)
-        fun onLobby(seats: List<SeatView>)
-        fun onJoined(slot: Int)
-        fun onRejected(slot: Int, reason: String, seats: List<SeatView>)
-        fun onLeft()
-        fun onKicked(slot: Int, clientId: Long)
-        fun onRumble(slot: Int, weak: Int, strong: Int, led: Int)
-        fun onPong(id: Long, clientMs: Double, serverMs: Long)
-        fun onConnected()
+    interface Listener {
+        fun onConnected(clientId: Long, seats: Array<SeatView>)
         fun onDisconnected()
-        fun onFailure(e: Throwable?)
-    }
-
-    private val gson: Gson = GsonBuilder().create()
-    private val tag = "DuoPadWebSocket"
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(0, TimeUnit.MILLISECONDS)
-        .pingInterval(30, TimeUnit.SECONDS)
-        .build()
-
-    @Volatile
-    private var webSocket: WebSocket? = null
-    @Volatile
-    private var isClosed = false
-
-    // Ping keepalive
-    private val pingExecutor = Executors.newSingleThreadScheduledExecutor { runnable ->
-        Thread(runnable, "DuoPadPing").apply { isDaemon = true }
-    }
-    private var pingFuture: ScheduledFuture<*>? = null
-    private var pingId = 0L
-
-    private fun startPing() {
-        stopPing()
-        pingFuture = pingExecutor.scheduleAtFixedRate({
-            if (!isClosed) {
-                try {
-                    pingId++
-                    val t = SystemClock.elapsedRealtime() / 1000.0
-                    sendPing(pingId, t)
-                } catch (e: Exception) {
-                    Log.w(tag, "ping error", e)
-                }
-            }
-        }, 3, 5, TimeUnit.SECONDS)
-    }
-
-    private fun stopPing() {
-        pingFuture?.cancel(false)
-        pingFuture = null
-    }
-
-    fun connect() {
-        isClosed = false
-        val url = "ws://$host:$port/ws"
-        Log.d(tag, "Connecting to $url")
-        val request = Request.Builder().url(url).build()
-        webSocket = client.newWebSocket(request, object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: Response) {
-                Log.d(tag, "WebSocket opened")
-                callback.onConnected()
-                startPing()
-            }
-
-            override fun onMessage(webSocket: WebSocket, text: String) {
-                Log.v(tag, "RX: $text")
-                try {
-                    val obj = com.google.gson.JsonParser.parseString(text).asJsonObject
-                    val type = obj.get("type").asString
-                    when (type) {
-                        "welcome" -> {
-                            val m = gson.fromJson(text, Welcome::class.java)
-                            callback.onWelcome(m.client_id, m.seats)
-                        }
-                        "lobby" -> {
-                            val m = gson.fromJson(text, Lobby::class.java)
-                            callback.onLobby(m.seats)
-                        }
-                        "joined" -> {
-                            val m = gson.fromJson(text, Joined::class.java)
-                            callback.onJoined(m.slot)
-                        }
-                        "rejected" -> {
-                            val m = gson.fromJson(text, Rejected::class.java)
-                            callback.onRejected(m.slot, m.reason, m.seats)
-                        }
-                        "left" -> callback.onLeft()
-                        "kicked" -> {
-                            val m = gson.fromJson(text, Kicked::class.java)
-                            callback.onKicked(m.slot, m.client_id)
-                        }
-                        "rumble" -> {
-                            val m = gson.fromJson(text, Rumble::class.java)
-                            callback.onRumble(m.slot, m.weak, m.strong, m.led)
-                        }
-                        "pong" -> {
-                            val m = gson.fromJson(text, Pong::class.java)
-                            callback.onPong(m.id, m.client_ms, m.server_ms)
-                        }
-                        else -> Log.w(tag, "Unknown message type: $type")
-                    }
-                } catch (e: Exception) {
-                    Log.w(tag, "Failed to parse message: $text", e)
-                }
-            }
-
-            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-                Log.d(tag, "WebSocket closing: code=$code reason=$reason")
-                webSocket.close(code, reason)
-            }
-
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                Log.d(tag, "WebSocket closed: code=$code reason=$reason")
-                isClosed = true
-                stopPing()
-                callback.onDisconnected()
-            }
-
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                Log.e(tag, "WebSocket failure", t)
-                isClosed = true
-                stopPing()
-                callback.onFailure(t)
-            }
-        })
-    }
-
-    fun sendJoin(slot: Int, force: Boolean) {
-        send(ClientMessage.Join(slot, force))
-    }
-
-    fun sendLeave() {
-        send(ClientMessage.Leave)
-    }
-
-    fun sendInput(input: PadInput) {
-        send(ClientMessage.Input(input.lx, input.ly, input.rx, input.ry, input.lt, input.rt, input.b))
-    }
-
-    fun sendPing(id: Long, t: Double) {
-        send(ClientMessage.Ping(id, t))
-    }
-
-    private fun send(message: ClientMessage) {
-        val json = gson.toJson(message)
-        Log.v(tag, "TX: $json")
-        webSocket?.send(json)
-    }
-
-    fun close() {
-        isClosed = true
-        stopPing()
-        webSocket?.close(1000, "client close")
-        webSocket = null
+        fun onConnectionFailed(error: String)
+        fun onLobby(seats: Array<SeatView>)
+        fun onJoined(slot: Int)
+        fun onRejected(slot: Int, reason: String, seats: Array<SeatView>)
+        fun onLeft()
+        fun onKicked(slot: Int, kickedClientId: Long)
+        fun onRumble(slot: Int, weak: Int, strong: Int, led: Int)
+        fun onPong(latencyMs: Double, serverMs: Long)
+        fun onTelemetry(pads: Array<PadInput>)
     }
 
     companion object {
-        @Volatile private var instance: DuoPadWebSocket? = null
-        private val lock = Any()
+        fun create(listener: Listener): DuoPadWebSocket = DuoPadWebSocket(listener)
+    }
 
-        fun get(host: String, port: Int, callback: WebSocketCallback): DuoPadWebSocket {
-            return synchronized(lock) {
-                instance ?: run {
-                    instance = DuoPadWebSocket(host, port, callback)
-                    instance!!
+    private val lock = Any()
+    private val writeLock = Any()
+
+    // All socket writes run here: callers include the UI thread, and Android
+    // forbids network I/O on the main thread (NetworkOnMainThreadException).
+    private val writer = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "DuoPadWS-Write").apply { isDaemon = true }
+    }
+
+    @Volatile private var running = false
+    @Volatile private var session = 0
+
+    private var socket: Socket? = null
+    private var input: BufferedInputStream? = null
+    private var output: BufferedOutputStream? = null
+    private var readThread: Thread? = null
+    private var fragment = ByteArrayOutputStream()
+
+    fun connect(host: String, port: Int) {
+        closeInternal(notify = false)
+        val mySession = synchronized(lock) {
+            session++
+            running = true
+            session
+        }
+
+        thread(name = "DuoPadWS-Connect") {
+            val sock = Socket()
+            try {
+                synchronized(lock) {
+                    if (mySession != session || !running) {
+                        try { sock.close() } catch (_: Exception) {}
+                        return@thread
+                    }
+                    socket = sock
+                }
+                sock.connect(InetSocketAddress(host, port), 5000)
+                sock.tcpNoDelay = true
+                sock.soTimeout = 5000
+
+                val inp = BufferedInputStream(sock.getInputStream())
+                val out = BufferedOutputStream(sock.getOutputStream())
+
+                // ── HTTP upgrade handshake ──
+                val key = generateWebSocketKey()
+                val request = buildString {
+                    append("GET /ws HTTP/1.1\r\n")
+                    append("Host: ").append(host).append(':').append(port).append("\r\n")
+                    append("Upgrade: websocket\r\n")
+                    append("Connection: Upgrade\r\n")
+                    append("Sec-WebSocket-Key: ").append(key).append("\r\n")
+                    append("Sec-WebSocket-Version: 13\r\n")
+                    append("\r\n")
+                }
+                out.write(request.toByteArray(Charsets.US_ASCII))
+                out.flush()
+
+                val statusLine = readHeaderBlock(inp)
+                if (statusLine == null || !statusLine.contains(" 101")) {
+                    throw IllegalStateException("WebSocket upgrade failed: ${statusLine ?: "no response"}")
+                }
+
+                synchronized(lock) {
+                    if (mySession != session || socket !== sock) {
+                        try { sock.close() } catch (_: Exception) {}
+                        return@thread
+                    }
+                    input = inp
+                    output = out
+                }
+                sock.soTimeout = 0 // blocking reads; closing the socket unblocks them
+
+                val reader = thread(name = "DuoPadWS-Read") {
+                    readLoop(mySession, sock, inp)
+                }
+                synchronized(lock) {
+                    if (mySession == session) readThread = reader else reader.interrupt()
+                }
+            } catch (e: Exception) {
+                if (mySession == session) {
+                    closeInternal(notify = false)
+                    listener.onConnectionFailed(e.message ?: "Connection failed")
+                } else {
+                    try { sock.close() } catch (_: Exception) {}
                 }
             }
         }
+    }
 
-        fun release() {
-            synchronized(lock) {
-                instance?.close()
-                instance = null
+    /** Reads HTTP response headers byte-by-byte (no read-ahead) and returns the status line. */
+    private fun readHeaderBlock(inp: InputStream): String? {
+        val sb = StringBuilder()
+        var matched = 0
+        while (true) {
+            val b = inp.read()
+            if (b < 0) return null
+            val c = b.toChar()
+            sb.append(c)
+            matched = when {
+                (matched == 0 || matched == 2) && c == '\r' -> matched + 1
+                (matched == 1 || matched == 3) && c == '\n' -> matched + 1
+                else -> if (c == '\r') 1 else 0
+            }
+            if (matched == 4) break
+            if (sb.length > 16 * 1024) return null
+        }
+        return sb.lineSequence().firstOrNull()?.trim()
+    }
+
+    private fun readFully(inp: InputStream, buf: ByteArray, off: Int, len: Int) {
+        var read = 0
+        while (read < len) {
+            val n = inp.read(buf, off + read, len - read)
+            if (n < 0) throw java.io.EOFException("Socket closed")
+            read += n
+        }
+    }
+
+    private fun readLoop(mySession: Int, sock: Socket, inp: BufferedInputStream) {
+        try {
+            while (running && mySession == session) {
+                val b1 = inp.read()
+                if (b1 < 0) break
+                val b2 = inp.read()
+                if (b2 < 0) break
+
+                val fin = (b1 and 0x80) != 0
+                val opcode = b1 and 0x0F
+                val masked = (b2 and 0x80) != 0
+                var length = (b2 and 0x7F).toLong()
+                if (length == 126L) {
+                    length = ((inp.read() shl 8) or inp.read()).toLong()
+                } else if (length == 127L) {
+                    var l = 0L
+                    repeat(8) { l = (l shl 8) or inp.read().toLong() }
+                    length = l
+                }
+                if (length < 0 || length > 4_000_000L) break
+
+                val maskKey = if (masked) {
+                    val m = ByteArray(4)
+                    readFully(inp, m, 0, 4)
+                    m
+                } else null
+
+                val payload = ByteArray(length.toInt())
+                if (payload.isNotEmpty()) readFully(inp, payload, 0, payload.size)
+                if (maskKey != null) {
+                    for (i in payload.indices) {
+                        payload[i] = ((payload[i].toInt() xor maskKey[i and 3].toInt()) and 0xFF).toByte()
+                    }
+                }
+
+                when (opcode) {
+                    0x0, 0x1, 0x2 -> {
+                        if (opcode != 0x0) fragment.reset()
+                        fragment.write(payload)
+                        if (fin) {
+                            val text = String(fragment.toByteArray(), Charsets.UTF_8)
+                            fragment.reset()
+                            if (opcode != 0x2 && mySession == session) dispatch(text)
+                        }
+                    }
+                    0x8 -> { // Close
+                        sendFrame(0x8, ByteArray(0))
+                        break
+                    }
+                    0x9 -> sendFrame(0xA, payload) // Ping → Pong
+                    0xA -> { /* Pong handled by protocol pong message */ }
+                }
+            }
+        } catch (_: Exception) {
+            // Socket closed or connection lost
+        } finally {
+            if (mySession == session) {
+                closeInternal(notify = true)
+            } else {
+                try { sock.close() } catch (_: Exception) {}
             }
         }
+    }
+
+    private fun closeInternal(notify: Boolean) {
+        val shouldNotify: Boolean
+        val s: Socket?
+        synchronized(lock) {
+            shouldNotify = notify && running
+            running = false
+            session++
+            s = socket
+            socket = null
+            input = null
+            output = null
+            readThread = null
+        }
+        try { s?.close() } catch (_: Exception) {}
+        if (shouldNotify) {
+            try { listener.onDisconnected() } catch (_: Exception) {}
+        }
+    }
+
+    // ── Dispatch ──
+
+    private fun dispatch(json: String) {
+        val parsed = try {
+            SimpleJson.decode(json) as? Map<*, *>
+        } catch (_: Exception) {
+            null
+        } ?: return
+
+        try {
+            when (parsed.jStr("type")) {
+                "welcome" -> listener.onConnected(parsed.jLong("client_id"), parseSeats(parsed["seats"]))
+                "lobby" -> listener.onLobby(parseSeats(parsed["seats"]))
+                "joined" -> listener.onJoined(parsed.jInt("slot"))
+                "rejected" -> listener.onRejected(parsed.jInt("slot"), parsed.jStr("reason"), parseSeats(parsed["seats"]))
+                "left" -> listener.onLeft()
+                "kicked" -> listener.onKicked(parsed.jInt("slot"), parsed.jLong("client_id"))
+                "rumble" -> listener.onRumble(
+                    parsed.jInt("slot"),
+                    parsed.jInt("weak"),
+                    parsed.jInt("strong"),
+                    parsed.jInt("led")
+                )
+                "pong" -> {
+                    val clientMs = parsed.jDouble("client_ms")
+                    val now = System.currentTimeMillis().toDouble()
+                    val serverMs = parsed.jLong("server_ms")
+                    // Clock skew only matters if both are on the same clock; clamp for the RTT display.
+                    val rtt = if (clientMs > 0.0) (now - clientMs).coerceIn(0.0, 60_000.0) else 0.0
+                    listener.onPong(rtt, serverMs)
+                }
+                "telemetry" -> {
+                    val list = parsed["pads"] as? List<*> ?: emptyList<Any?>()
+                    val pads = list.mapNotNull { item ->
+                        val p = item as? Map<*, *> ?: return@mapNotNull null
+                        PadInput(
+                            p.jFloat("lx"),
+                            p.jFloat("ly"),
+                            p.jFloat("rx"),
+                            p.jFloat("ry"),
+                            p.jFloat("lt"),
+                            p.jFloat("rt"),
+                            p.jInt("b") and BUTTON_MASK
+                        )
+                    }.toTypedArray()
+                    listener.onTelemetry(pads)
+                }
+            }
+        } catch (_: Exception) {
+            // Ignore malformed packets
+        }
+    }
+
+    private fun parseSeats(value: Any?): Array<SeatView> {
+        val list = value as? List<*> ?: return emptyArray()
+        return list.mapNotNull { item ->
+            val m = item as? Map<*, *> ?: return@mapNotNull null
+            SeatView(slot = m.jInt("slot"), connected = m.jBool("connected"))
+        }.toTypedArray()
+    }
+
+    // ── Sending ──
+
+    fun sendJson(json: String) {
+        sendFrame(0x1, json.toByteArray(Charsets.UTF_8))
+    }
+
+    private fun sendFrame(opcode: Int, payload: ByteArray) {
+        // Build the complete frame (pure computation) before handing it to the writer.
+        val len = payload.size
+        val frame = ByteArrayOutputStream(len + 14)
+        frame.write(0x80 or opcode) // FIN + opcode
+        when {
+            len <= 125 -> frame.write(0x80 or len)
+            len <= 65535 -> {
+                frame.write(0x80 or 126)
+                frame.write((len shr 8) and 0xFF)
+                frame.write(len and 0xFF)
+            }
+            else -> {
+                frame.write(0x80 or 127)
+                for (i in 7 downTo 0) frame.write(((len.toLong() shr (i * 8)) and 0xFF).toInt())
+            }
+        }
+        // Client frames MUST be masked (RFC 6455 §5.3).
+        val key = ByteArray(4)
+        Random.nextBytes(key)
+        frame.write(key)
+        for (i in 0 until len) {
+            frame.write(((payload[i].toInt() xor key[i and 3].toInt()) and 0xFF))
+        }
+        val bytes = frame.toByteArray()
+        val mySession = synchronized(lock) { session }
+
+        writer.execute {
+            synchronized(writeLock) {
+                // Drop frames queued for a socket that has since been replaced/closed.
+                val out: OutputStream = synchronized(lock) {
+                    if (mySession == session) output else null
+                } ?: return@execute
+                try {
+                    out.write(bytes)
+                    out.flush()
+                } catch (e: Exception) {
+                    // Read loop will notice a dead socket and call onDisconnected.
+                    android.util.Log.w("DuoPadWS", "send failed: ${e.message}")
+                }
+            }
+        }
+    }
+
+    fun join(slot: Int, force: Boolean) {
+        sendJson(SimpleJson.encode(mapOf(
+            "type" to "join",
+            "slot" to slot,
+            "force" to force
+        )))
+    }
+
+    fun leave() {
+        sendJson(SimpleJson.encode(mapOf("type" to "leave")))
+    }
+
+    fun ping(id: Long, clientMs: Double) {
+        sendJson(SimpleJson.encode(mapOf(
+            "type" to "ping",
+            "id" to id,
+            "t" to clientMs
+        )))
+    }
+
+    fun disconnect() {
+        closeInternal(notify = true)
+    }
+
+    private fun generateWebSocketKey(): String {
+        val bytes = ByteArray(16)
+        Random.nextBytes(bytes)
+        return android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
     }
 }
